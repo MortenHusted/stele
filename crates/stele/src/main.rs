@@ -17,6 +17,7 @@ mod agent;
 mod check;
 mod intent;
 mod plan;
+mod readiness;
 mod topology;
 
 /// Deterministic code facts and the specifications checked against them.
@@ -56,6 +57,9 @@ enum Group {
     Slop(codemap_slop::cli::Command),
     /// Render a validated snapshot as an offline topology.
     Topology(codemap_topology::cli::Args),
+    /// Inspect Git state, tracked languages, resolver availability, catalog
+    /// status, and ready or blocked Stele capabilities in one read-only pass.
+    Readiness(readiness::ReadinessArgs),
     /// Orient an agent: what Stele is for and how to work with it.
     Intro,
     /// Install this binary's agent skills.
@@ -81,6 +85,7 @@ fn main() -> ExitCode {
         Group::Intent(command) => intent::dispatch(command),
         Group::Slop(command) => codemap_slop::cli::dispatch(command),
         Group::Topology(args) => codemap_topology::cli::dispatch(args, topology::policies),
+        Group::Readiness(args) => readiness::dispatch(&args),
         Group::Intro => agent::print_intro(),
         Group::Agent(command) => agent::dispatch(command),
     }
