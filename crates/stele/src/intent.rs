@@ -12,6 +12,7 @@ use codemap::ExtractOptions;
 use lemmaspec::SourceContext;
 use stele_plan::approvals::{self, Log};
 use stele_plan::examples::{self, Example};
+use stele_plan::gaps::{self, GapOptions};
 use stele_plan::identity::Repo;
 use stele_plan::impact::{impact, parse_hunks};
 use stele_plan::lookup::{self, LookupKind};
@@ -64,6 +65,9 @@ pub enum IntentCommand {
     /// code anchor. Exits 0 when matches are found or when no query is given,
     /// and 1 when a query matches nothing.
     Lookup(LookingUp),
+    /// Report which files and declarations in the codebase have no catalog
+    /// coverage yet. Exits 0, or 2 on invalid scope or catalog errors.
+    Gaps(GapsArgs),
 }
 
 #[derive(clap::Args, Debug)]
@@ -175,6 +179,26 @@ pub struct LookingUp {
     code: Code,
 }
 
+#[derive(clap::Args, Debug)]
+pub struct GapsArgs {
+    /// Limit coverage analysis to files under this repository-relative prefix;
+    /// repeat for several.
+    #[arg(long = "prefix")]
+    prefixes: Vec<String>,
+    /// Exclude files under this repository-relative prefix; repeat for several.
+    /// Fails when a prefix matches no file.
+    #[arg(long = "exclude")]
+    excludes: Vec<String>,
+    /// Print the gap report as JSON.
+    #[arg(long)]
+    json: bool,
+    #[command(flatten)]
+    catalog: CatalogArg,
+    /// The code to measure coverage against.
+    #[command(flatten)]
+    code: Code,
+}
+
 #[derive(clap::ValueEnum, Clone, Copy, Debug)]
 enum StatementKindArg {
     Term,
@@ -252,8 +276,34 @@ fn run(command: IntentCommand) -> Result<ExitCode> {
         IntentCommand::Checker { out } => write(out.as_deref(), INTENT_CHECKER)?,
         IntentCommand::Impact(impacting) => show_impact(&impacting)?,
         IntentCommand::Lookup(looking_up) => return show_lookup(&looking_up),
+        IntentCommand::Gaps(args) => show_gaps(&args)?,
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn show_gaps(args: &GapsArgs) -> Result<()> {
+    let (root, catalog) = args.catalog.locate()?;
+    let statements =
+        stele_plan::load_catalog(&DirReader(root.clone()), &catalog).map_err(anyhow::Error::msg)?;
+    let anchors = realized_anchors(&statements);
+    let catalog_dir = root.join(&catalog);
+    let catalog_dir = catalog_dir.parent().unwrap_or(&root);
+    let code = args.code.read(&root, catalog_dir, &anchors)?;
+    let report = gaps::gaps(
+        &statements,
+        &code.snapshots,
+        &GapOptions {
+            prefixes: args.prefixes.clone(),
+            excludes: args.excludes.clone(),
+        },
+    )
+    .map_err(anyhow::Error::msg)?;
+    if args.json {
+        println!("{:#}", report.json());
+    } else {
+        print!("{}", report.markdown());
+    }
+    Ok(())
 }
 
 fn show_lookup(looking_up: &LookingUp) -> Result<ExitCode> {

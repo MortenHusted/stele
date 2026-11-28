@@ -22,6 +22,7 @@ pub mod approvals;
 pub mod digest;
 mod evidence;
 pub mod examples;
+pub mod gaps;
 pub mod identity;
 pub mod impact;
 mod load;

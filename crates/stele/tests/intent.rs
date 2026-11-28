@@ -1099,3 +1099,165 @@ fn domain_terms_approve_propagate_staleness_and_support_lookup_cli() {
         "{stale_md}"
     );
 }
+
+fn gaps_project() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("tempdir");
+    write(
+        dir.path(),
+        "intent/catalog.stele",
+        r#"catalog greeter {
+  intent greets_people {
+    text: "The greeter greets people by name."
+  }
+  definition greeting_names_the_person {
+    refines: greets_people
+    realized_by: ["rust:src/lib.rs#greet"]
+    text: "A greeting names the person."
+  }
+  term formatter {
+    text: "Text formatting helper."
+    realized_by: ["src/format.rs"]
+  }
+}
+"#,
+    );
+    write(
+        dir.path(),
+        "src/lib.rs",
+        "pub fn greet(name: &str) -> String {\n    format!(\"Hello, {name}!\")\n}\n\npub fn farewell(name: &str) -> String {\n    format!(\"Bye, {name}!\")\n}\n",
+    );
+    write(
+        dir.path(),
+        "src/format.rs",
+        "pub fn clean(name: &str) -> &str {\n    name.trim()\n}\n",
+    );
+    write(dir.path(), "tests/helper.rs", "pub fn fixture() {}\n");
+    commit_all(dir.path());
+    dir
+}
+
+#[test]
+fn gaps_cli_reports_counts_scopes_and_json() {
+    let dir = gaps_project();
+
+    let md_run = stele(
+        dir.path(),
+        &["intent", "gaps", "--path", dir.path().to_str().unwrap()],
+    );
+    assert_eq!(md_run.status.code(), Some(0), "{}", stderr(&md_run));
+    let md = stdout(&md_run);
+    assert!(
+        md.contains("- Files: 1 mapped exact, 1 mapped by file, 1 unmapped (3 total)"),
+        "{md}"
+    );
+    assert!(
+        md.contains("- Declarations: 1 mapped exact, 1 mapped by file, 2 unmapped (4 total)"),
+        "{md}"
+    );
+    assert!(md.contains("- `tests/helper.rs`"), "{md}");
+    assert!(
+        md.contains("- `rust:src/lib.rs#farewell` (function, line 5)"),
+        "{md}"
+    );
+    assert!(
+        md.contains("- `rust:src/format.rs#clean` (function, line 1)"),
+        "{md}"
+    );
+
+    let scoped_json = stele(
+        dir.path(),
+        &[
+            "intent",
+            "gaps",
+            "--prefix",
+            "src/",
+            "--exclude",
+            "src/format.rs",
+            "--json",
+        ],
+    );
+    assert_eq!(
+        scoped_json.status.code(),
+        Some(0),
+        "{}",
+        stderr(&scoped_json)
+    );
+    let payload: serde_json::Value = serde_json::from_slice(&scoped_json.stdout).unwrap();
+    assert_eq!(payload["scope"]["prefixes"], serde_json::json!(["src/"]));
+    assert_eq!(
+        payload["scope"]["excludes"],
+        serde_json::json!(["src/format.rs"])
+    );
+    assert_eq!(payload["scope"]["excluded_files"], 1);
+    assert_eq!(
+        payload["files"],
+        serde_json::json!({
+            "mapped_exact": 1,
+            "mapped_by_file": 0,
+            "unmapped": 0,
+            "total": 1,
+        })
+    );
+    assert_eq!(
+        payload["symbols"],
+        serde_json::json!({
+            "mapped_exact": 1,
+            "mapped_by_file": 0,
+            "unmapped": 1,
+            "total": 2,
+        })
+    );
+    assert_eq!(
+        payload["unmapped_symbols"]["src/lib.rs"][0]["symbol_key"],
+        "rust:src/lib.rs#farewell"
+    );
+}
+
+#[test]
+fn gaps_cli_rejects_unmatched_scope_and_reads_snapshots() {
+    let dir = gaps_project();
+
+    let unmatched_exclude = stele(dir.path(), &["intent", "gaps", "--exclude", "no_such_dir/"]);
+    assert_eq!(unmatched_exclude.status.code(), Some(2));
+    assert!(
+        stderr(&unmatched_exclude).starts_with("stele intent: ")
+            && stderr(&unmatched_exclude).contains("matches no file"),
+        "{}",
+        stderr(&unmatched_exclude)
+    );
+
+    let unmatched_prefix = stele(dir.path(), &["intent", "gaps", "--prefix", "no_such_dir/"]);
+    assert_eq!(unmatched_prefix.status.code(), Some(2));
+    assert!(
+        stderr(&unmatched_prefix).starts_with("stele intent: ")
+            && stderr(&unmatched_prefix).contains("matches no file"),
+        "{}",
+        stderr(&unmatched_prefix)
+    );
+
+    let snapshot =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../codemap-topology/tests/fixtures/rust.json");
+    let from_snapshot = stele(
+        dir.path(),
+        &[
+            "intent",
+            "gaps",
+            "--snapshot",
+            snapshot.to_str().unwrap(),
+            "--json",
+        ],
+    );
+    assert_eq!(
+        from_snapshot.status.code(),
+        Some(0),
+        "{}",
+        stderr(&from_snapshot)
+    );
+    let snap_payload: serde_json::Value = serde_json::from_slice(&from_snapshot.stdout).unwrap();
+    assert_eq!(snap_payload["files"]["total"], 1);
+    assert_eq!(snap_payload["files"]["unmapped"], 1);
+    assert_eq!(
+        snap_payload["unmapped_files"],
+        serde_json::json!(["src/main.rs"])
+    );
+}
