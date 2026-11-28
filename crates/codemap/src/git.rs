@@ -797,7 +797,7 @@ fn is_cpp_extension(ext: &str) -> bool {
 /// facts: a vendored dependency is an external target, exactly as it
 /// would be from the module cache. Every other language inventories every
 /// tracked file with its extension.
-fn outside_source_tree(language: Language, rel_path: &str) -> bool {
+pub fn outside_source_tree(language: Language, rel_path: &str) -> bool {
     match language {
         Language::Go => rel_path.rsplit_once('/').is_some_and(|(directories, _)| {
             directories

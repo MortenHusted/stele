@@ -269,8 +269,9 @@ impl Found {
 
 /// The kinds Awaiting approval groups items by, in order, with each
 /// group's heading.
-const KIND_GROUPS: [(&str, &str); 5] = [
+const KIND_GROUPS: [(&str, &str); 6] = [
     ("channel", "Channels"),
+    ("term", "Terms"),
     ("intent", "Intents"),
     ("definition", "Definitions"),
     ("exception", "Exceptions"),
@@ -318,55 +319,74 @@ fn statements(inputs: &Inputs, found: &Found) -> String {
         let kind = found.kind(id);
         let mut block = format!("### `{id}` ({kind}): {standing}\n\n");
         match inputs.catalog.get(id) {
-            Some(statement) => {
-                block.push_str(&blockquote(&statement.text));
-                let _ = writeln!(block, "- File: `{}:{}`", statement.file, statement.line);
-                match &statement.kind {
-                    StatementKind::Definition { refines } => {
-                        let _ = writeln!(block, "- Refines: `{refines}`");
-                    }
-                    StatementKind::Exception {
-                        narrows,
-                        kind,
-                        channels,
-                    } => {
-                        let _ = writeln!(
-                            block,
-                            "- Narrows: `{narrows}`\n- Kind: {} on {}",
-                            kind.as_str(),
-                            ticked(channels)
-                        );
-                    }
-                    StatementKind::Intent | StatementKind::Channel => {}
-                }
-            }
+            Some(statement) => write_statement_body(&mut block, statement),
             None => removed(inputs, id, &mut block),
         }
-        let examples: Vec<&Example> = inputs
-            .examples
-            .examples
-            .iter()
-            .filter(|example| example.statement == *id)
-            .collect();
-        if !examples.is_empty() {
-            block.push_str("- Examples:\n");
-        }
-        for example in examples {
-            for channel in &example.channels {
-                let _ = writeln!(
-                    block,
-                    "  - `{}` on `{channel}`: {}",
-                    example.id,
-                    latest_runs(inputs, example, channel)
-                );
-            }
-        }
+        write_statement_examples(&mut block, inputs, id);
         for reason in found.reasons.get(id).into_iter().flatten() {
             let _ = writeln!(block, "- Reason: {}", found.describe(id, reason));
         }
         blocks.push(block);
     }
     blocks.join("\n")
+}
+
+fn write_statement_body(block: &mut String, statement: &crate::Statement) {
+    block.push_str(&blockquote(&statement.text));
+    let _ = writeln!(block, "- File: `{}:{}`", statement.file, statement.line);
+    match &statement.kind {
+        StatementKind::Definition { refines, terms } => {
+            let _ = writeln!(block, "- Refines: `{refines}`");
+            if !terms.is_empty() {
+                let _ = writeln!(block, "- Terms: {}", ticked(terms));
+            }
+        }
+        StatementKind::Exception {
+            narrows,
+            kind,
+            channels,
+        } => {
+            let _ = writeln!(
+                block,
+                "- Narrows: `{narrows}`\n- Kind: {} on {}",
+                kind.as_str(),
+                ticked(channels)
+            );
+        }
+        StatementKind::Term { aliases, relates } => {
+            if !aliases.is_empty() {
+                let spans: Vec<String> = aliases.iter().map(|alias| code_span(alias)).collect();
+                let _ = writeln!(block, "- Aliases: {}", spans.join(", "));
+            }
+            if !relates.is_empty() {
+                let _ = writeln!(block, "- Relates: {}", ticked(relates));
+            }
+        }
+        StatementKind::Intent | StatementKind::Channel => {}
+    }
+}
+
+fn write_statement_examples(block: &mut String, inputs: &Inputs, id: &str) {
+    let examples: Vec<&Example> = inputs
+        .examples
+        .examples
+        .iter()
+        .filter(|example| example.statement == id)
+        .collect();
+    if examples.is_empty() {
+        return;
+    }
+    block.push_str("- Examples:\n");
+    for example in examples {
+        for channel in &example.channels {
+            let _ = writeln!(
+                block,
+                "  - `{}` on `{channel}`: {}",
+                example.id,
+                latest_runs(inputs, example, channel)
+            );
+        }
+    }
 }
 
 /// The latest failing and passing runs of `example` on `channel` with its
@@ -409,10 +429,10 @@ fn removed(inputs: &Inputs, id: &str, block: &mut String) {
         "- File: removed from the catalog; its approval stands until a removal is approved\n",
     );
     if let Some(entry) = entry {
-        let link = if entry.kind == ItemKind::Definition {
-            "Refines"
-        } else {
-            "Narrows"
+        let link = match entry.kind {
+            ItemKind::Definition => "Refines",
+            ItemKind::Term => "Relates",
+            _ => "Narrows",
         };
         for target in entry.links.keys() {
             let _ = writeln!(block, "- {link}: `{target}`");
@@ -420,9 +440,9 @@ fn removed(inputs: &Inputs, id: &str, block: &mut String) {
     }
 }
 
-/// Each definition and exception with the anchors that realize it and those
-/// the code lacks, then those that name none. `None` for a catalog with no
-/// definition or exception.
+/// Each definition, exception and term with the anchors that realize it and
+/// those the code lacks, then those that name none. `None` for a catalog with
+/// no definition, exception or term.
 fn map(inputs: &Inputs, found: &Found) -> Option<String> {
     let mappable: Vec<_> = inputs
         .catalog
@@ -430,7 +450,9 @@ fn map(inputs: &Inputs, found: &Found) -> Option<String> {
         .filter(|statement| {
             matches!(
                 statement.kind,
-                StatementKind::Definition { .. } | StatementKind::Exception { .. }
+                StatementKind::Definition { .. }
+                    | StatementKind::Exception { .. }
+                    | StatementKind::Term { .. }
             )
         })
         .collect();

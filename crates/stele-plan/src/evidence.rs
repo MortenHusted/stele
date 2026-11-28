@@ -72,21 +72,7 @@ pub fn evidence(
         .chain(proposals.clone().map(|proposal| &proposal.statement));
     for statement in statements {
         let basis = files.cited(&statement.file, statement.line)?;
-        let id = statement.id.as_str();
-        symbols.push(label(id, &statement.text, &basis.source));
-        let kind = match &statement.kind {
-            StatementKind::Intent => "intent",
-            StatementKind::Definition { refines } => {
-                facts.add(&basis, "refines", &[id, refines]);
-                "definition"
-            }
-            StatementKind::Exception { narrows, .. } => {
-                facts.add(&basis, "narrows", &[id, narrows]);
-                "exception"
-            }
-            StatementKind::Channel => "channel",
-        };
-        facts.add(&basis, "statement", &[id, kind]);
+        add_statement_facts(statement, &basis, &mut symbols, &mut facts);
     }
 
     let Some(plan) = &document.plan else {
@@ -150,6 +136,30 @@ pub fn evidence(
         plan.name
     );
     Ok(artifact(&plan.name, &question, symbols, facts))
+}
+
+fn add_statement_facts(
+    statement: &crate::Statement,
+    basis: &EvidenceBasis,
+    symbols: &mut Vec<SymbolDecl>,
+    facts: &mut Facts,
+) {
+    let id = statement.id.as_str();
+    symbols.push(label(id, &statement.text, &basis.source));
+    let kind = match &statement.kind {
+        StatementKind::Intent => "intent",
+        StatementKind::Definition { refines, .. } => {
+            facts.add(basis, "refines", &[id, refines]);
+            "definition"
+        }
+        StatementKind::Exception { narrows, .. } => {
+            facts.add(basis, "narrows", &[id, narrows]);
+            "exception"
+        }
+        StatementKind::Channel => "channel",
+        StatementKind::Term { .. } => "term",
+    };
+    facts.add(basis, "statement", &[id, kind]);
 }
 
 /// One `anchor_present` fact for each of the plan's anchors the code

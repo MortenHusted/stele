@@ -146,3 +146,49 @@ fn confirmation_needs_a_source_an_actor_and_wording() {
             .is_err()
     );
 }
+
+#[test]
+fn product_revision_includes_terms_and_definition_term_links() {
+    let catalog = r#"catalog app {
+  term account {
+    text: "A tenant billing account."
+    aliases: ["Tenant"]
+  }
+  term workspace {
+    text: "A workspace owned by an account."
+    relates: [account]
+  }
+  intent clear_ownership {
+    text: "Every workspace belongs to one account."
+  }
+}
+"#;
+    let plan = r#"plan ownership {
+  use "../intent/catalog.stele" as intent
+
+  definition workspace_belongs_to_account {
+    refines: intent.clear_ownership
+    terms: [intent.workspace]
+    text: "Creating a workspace requires an existing account."
+  }
+  change enforce {
+    serves: [workspace_belongs_to_account]
+    text: "Validate account ownership."
+  }
+}
+"#;
+    let rev = revision(catalog, plan);
+    assert!(
+        rev.wording.contains("Existing term: account"),
+        "{}",
+        rev.wording
+    );
+    assert!(rev.wording.contains("Aliases: Tenant"), "{}", rev.wording);
+    assert!(
+        rev.wording.contains("Existing term: workspace"),
+        "{}",
+        rev.wording
+    );
+    assert!(rev.wording.contains("Relates: account"), "{}", rev.wording);
+    assert!(rev.wording.contains("Terms: workspace"), "{}", rev.wording);
+}

@@ -69,7 +69,7 @@
     {
       "example": "named_commands_exist",
       "channel": "cli",
-      "patch": "diff --git a/crates/stele/src/agent.rs b/crates/stele/src/agent.rs\n--- a/crates/stele/src/agent.rs\n+++ b/crates/stele/src/agent.rs\n@@ -103,7 +103,7 @@\n   stele intent record                  run the tagged examples: red on a\n                                        deliberate break, then green\n   stele intent approve IDS --by NAME   record a human's approval\n-  stele intent report                  each statement's standing, what\n+  stele intent summary                 each statement's standing, what\n                                        awaits approval, and the code map\n   stele intent impact BASE             the statements a change since BASE\n                                        touches, and their examples\n"
+      "patch": "diff --git a/crates/stele/src/agent.rs b/crates/stele/src/agent.rs\n--- a/crates/stele/src/agent.rs\n+++ b/crates/stele/src/agent.rs\n@@ -108,7 +108,7 @@\n   stele intent record                  run the tagged examples: red on a\n                                        deliberate break, then green\n   stele intent approve IDS --by NAME   record a human's approval\n-  stele intent report                  each statement's standing, what\n+  stele intent summary                 each statement's standing, what\n                                        awaits approval, and the code map\n   stele intent lookup [QUERY]          search terms and statements by ID,\n                                        alias, wording or anchor\n"
     },
     {
       "example": "open_walk_is_incomplete",

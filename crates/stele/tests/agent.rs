@@ -170,7 +170,7 @@ fn plugin_manifests_carry_this_version() {
 }
 
 /// The groups `stele` has, and whether each takes a command word.
-const GROUPS: [(&str, bool); 9] = [
+const GROUPS: [(&str, bool); 10] = [
     ("check", true),
     ("code", true),
     ("plan", true),
@@ -178,6 +178,7 @@ const GROUPS: [(&str, bool); 9] = [
     ("spec", true),
     ("slop", true),
     ("topology", false),
+    ("readiness", false),
     ("intro", false),
     ("agent", true),
 ];

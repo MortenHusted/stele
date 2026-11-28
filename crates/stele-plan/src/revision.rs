@@ -132,13 +132,17 @@ fn product_statements<'a>(
         };
         statements.insert(id.as_str(), statement);
         match &statement.kind {
-            StatementKind::Definition { refines } => pending.push(refines),
+            StatementKind::Definition { refines, terms } => {
+                pending.push(refines);
+                pending.extend(terms);
+            }
             StatementKind::Exception {
                 narrows, channels, ..
             } => {
                 pending.push(narrows);
                 pending.extend(channels);
             }
+            StatementKind::Term { relates, .. } => pending.extend(relates),
             StatementKind::Intent | StatementKind::Channel => {}
         }
     }
@@ -146,22 +150,7 @@ fn product_statements<'a>(
 }
 
 fn render_statement(wording: &mut String, statement: &Statement, proposal: Option<&Proposal>) {
-    let kind = match &statement.kind {
-        StatementKind::Intent => "intent".into(),
-        StatementKind::Channel => "channel".into(),
-        StatementKind::Definition { refines } => format!("definition of {refines}"),
-        StatementKind::Exception {
-            narrows,
-            channels,
-            kind,
-        } => {
-            format!(
-                "exception to {narrows} ({} on {})",
-                kind.as_str(),
-                channels.join(", ")
-            )
-        }
-    };
+    let kind = statement_kind_label(&statement.kind);
     let origin = if proposal.is_some() {
         "Proposed"
     } else {
@@ -169,6 +158,7 @@ fn render_statement(wording: &mut String, statement: &Statement, proposal: Optio
     };
     writeln!(wording, "\n{origin} {kind}: {}", statement.id).unwrap();
     line(wording, "Wording", &statement.text);
+    render_statement_links(wording, &statement.kind);
     if let Some(proposal) = proposal {
         if let Some(previous) = &proposal.replaces {
             line(wording, "Replaces", previous);
@@ -176,6 +166,41 @@ fn render_statement(wording: &mut String, statement: &Statement, proposal: Optio
         for example in &proposal.examples {
             line(wording, "Example", example);
         }
+    }
+}
+
+fn statement_kind_label(kind: &StatementKind) -> String {
+    match kind {
+        StatementKind::Intent => "intent".into(),
+        StatementKind::Channel => "channel".into(),
+        StatementKind::Definition { refines, .. } => format!("definition of {refines}"),
+        StatementKind::Exception {
+            narrows,
+            channels,
+            kind,
+        } => format!(
+            "exception to {narrows} ({} on {})",
+            kind.as_str(),
+            channels.join(", ")
+        ),
+        StatementKind::Term { .. } => "term".into(),
+    }
+}
+
+fn render_statement_links(wording: &mut String, kind: &StatementKind) {
+    match kind {
+        StatementKind::Definition { terms, .. } if !terms.is_empty() => {
+            line(wording, "Terms", &terms.join(", "));
+        }
+        StatementKind::Term { aliases, relates } => {
+            if !aliases.is_empty() {
+                line(wording, "Aliases", &aliases.join(", "));
+            }
+            if !relates.is_empty() {
+                line(wording, "Relates", &relates.join(", "));
+            }
+        }
+        _ => {}
     }
 }
 

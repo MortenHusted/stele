@@ -12,12 +12,14 @@ use codemap::ExtractOptions;
 use lemmaspec::SourceContext;
 use stele_plan::approvals::{self, Log};
 use stele_plan::examples::{self, Example};
+use stele_plan::gaps::{self, GapOptions};
 use stele_plan::identity::Repo;
 use stele_plan::impact::{impact, parse_hunks};
+use stele_plan::lookup::{self, LookupKind};
 use stele_plan::project::realized_anchors;
 use stele_plan::recorder::{self, CargoTest, Selection};
 use stele_plan::report::{self, Options};
-use stele_plan::{DirReader, INTENT_CHECKER, RUNS_FILE, Statement};
+use stele_plan::{APPROVALS_FILE, DirReader, INTENT_CHECKER, RUNS_FILE, Statement};
 
 use crate::check::CheckLanguage;
 use crate::plan::{Code, languages, locate, work_tree, write};
@@ -59,6 +61,13 @@ pub enum IntentCommand {
     /// examples, then the changed code no statement maps and the examples
     /// whose test changed. Exits 0.
     Impact(Impacting),
+    /// Search catalog statements and domain terms by ID, alias, wording, or
+    /// code anchor. Exits 0 when matches are found or when no query is given,
+    /// and 1 when a query matches nothing.
+    Lookup(LookingUp),
+    /// Report which files and declarations in the codebase have no catalog
+    /// coverage yet. Exits 0, or 2 on invalid scope or catalog errors.
+    Gaps(GapsArgs),
 }
 
 #[derive(clap::Args, Debug)]
@@ -151,6 +160,66 @@ pub struct Impacting {
     catalog: CatalogArg,
 }
 
+#[derive(clap::Args, Debug)]
+pub struct LookingUp {
+    /// Case-insensitive substring to match against ID, alias, wording, or
+    /// `realized_by` anchor. Lists every matching statement when omitted.
+    query: Option<String>,
+    /// Limit results to one statement kind.
+    #[arg(long, value_enum)]
+    kind: Option<StatementKindArg>,
+    /// Print results as JSON.
+    #[arg(long)]
+    json: bool,
+    #[command(flatten)]
+    catalog: CatalogArg,
+    /// The code `realized_by` anchors are checked against when evaluating
+    /// standings.
+    #[command(flatten)]
+    code: Code,
+}
+
+#[derive(clap::Args, Debug)]
+pub struct GapsArgs {
+    /// Limit coverage analysis to files under this repository-relative prefix;
+    /// repeat for several.
+    #[arg(long = "prefix")]
+    prefixes: Vec<String>,
+    /// Exclude files under this repository-relative prefix; repeat for several.
+    /// Fails when a prefix matches no file.
+    #[arg(long = "exclude")]
+    excludes: Vec<String>,
+    /// Print the gap report as JSON.
+    #[arg(long)]
+    json: bool,
+    #[command(flatten)]
+    catalog: CatalogArg,
+    /// The code to measure coverage against.
+    #[command(flatten)]
+    code: Code,
+}
+
+#[derive(clap::ValueEnum, Clone, Copy, Debug)]
+enum StatementKindArg {
+    Term,
+    Intent,
+    Definition,
+    Exception,
+    Channel,
+}
+
+impl From<StatementKindArg> for LookupKind {
+    fn from(kind: StatementKindArg) -> Self {
+        match kind {
+            StatementKindArg::Term => Self::Term,
+            StatementKindArg::Intent => Self::Intent,
+            StatementKindArg::Definition => Self::Definition,
+            StatementKindArg::Exception => Self::Exception,
+            StatementKindArg::Channel => Self::Channel,
+        }
+    }
+}
+
 #[derive(clap::ValueEnum, Clone, Copy, Debug)]
 enum Format {
     Md,
@@ -172,42 +241,125 @@ pub fn dispatch(command: IntentCommand) -> ExitCode {
 
 fn run(command: IntentCommand) -> Result<ExitCode> {
     match command {
-        IntentCommand::Check(catalog) => {
-            let (base, root) = catalog.locate()?;
-            stele_plan::load_catalog(&DirReader(base), &root).map_err(anyhow::Error::msg)?;
-        }
-        IntentCommand::Approve(Approval { ids, by, catalog }) => {
-            append(&catalog, |_, statements, examples| {
-                approvals::approve(statements, examples, &ids, &by)
-            })?;
-        }
-        IntentCommand::Reconfirm(Approval { ids, by, catalog }) => {
-            append(&catalog, |log, statements, examples| {
-                approvals::reconfirm(log, statements, examples, &ids, &by)
-            })?;
-        }
-        IntentCommand::Remove(Approval { ids, by, catalog }) => {
-            append(&catalog, |log, statements, examples| {
-                approvals::remove(log, statements, examples, &ids, &by)
-            })?;
-        }
-        IntentCommand::Record(Recording {
-            example,
-            channel,
-            source_baseline,
-            runner,
-            catalog,
-        }) => record(
-            &catalog,
-            &Selection { example, channel },
-            source_baseline.as_deref(),
-            runner,
-        )?,
-        IntentCommand::Report(reporting) => return write_report(reporting),
-        IntentCommand::Checker { out } => write(out.as_deref(), INTENT_CHECKER)?,
-        IntentCommand::Impact(impacting) => show_impact(&impacting)?,
+        IntentCommand::Report(reporting) => write_report(reporting),
+        IntentCommand::Lookup(looking_up) => show_lookup(&looking_up),
+        other => run_unit(other).map(|()| ExitCode::SUCCESS),
     }
-    Ok(ExitCode::SUCCESS)
+}
+
+fn run_unit(command: IntentCommand) -> Result<()> {
+    match command {
+        IntentCommand::Check(catalog) => check_catalog(&catalog),
+        IntentCommand::Approve(approval) => run_approval(ApprovalAction::Approve, approval),
+        IntentCommand::Reconfirm(approval) => run_approval(ApprovalAction::Reconfirm, approval),
+        IntentCommand::Remove(approval) => run_approval(ApprovalAction::Remove, approval),
+        IntentCommand::Record(recording) => run_record(recording),
+        IntentCommand::Checker { out } => write(out.as_deref(), INTENT_CHECKER),
+        IntentCommand::Impact(impacting) => show_impact(&impacting),
+        IntentCommand::Gaps(args) => show_gaps(&args),
+        IntentCommand::Report(_) | IntentCommand::Lookup(_) => Ok(()),
+    }
+}
+
+fn check_catalog(catalog: &CatalogArg) -> Result<()> {
+    let (base, root) = catalog.locate()?;
+    stele_plan::load_catalog(&DirReader(base), &root).map_err(anyhow::Error::msg)?;
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+enum ApprovalAction {
+    Approve,
+    Reconfirm,
+    Remove,
+}
+
+fn run_approval(action: ApprovalAction, Approval { ids, by, catalog }: Approval) -> Result<()> {
+    append(&catalog, |log, statements, examples| match action {
+        ApprovalAction::Approve => approvals::approve(statements, examples, &ids, &by),
+        ApprovalAction::Reconfirm => approvals::reconfirm(log, statements, examples, &ids, &by),
+        ApprovalAction::Remove => approvals::remove(log, statements, examples, &ids, &by),
+    })
+}
+
+fn run_record(
+    Recording {
+        example,
+        channel,
+        source_baseline,
+        runner,
+        catalog,
+    }: Recording,
+) -> Result<()> {
+    record(
+        &catalog,
+        &Selection { example, channel },
+        source_baseline.as_deref(),
+        runner,
+    )
+}
+
+fn show_gaps(args: &GapsArgs) -> Result<()> {
+    let (root, catalog) = args.catalog.locate()?;
+    let statements =
+        stele_plan::load_catalog(&DirReader(root.clone()), &catalog).map_err(anyhow::Error::msg)?;
+    let anchors = realized_anchors(&statements);
+    let catalog_dir = root.join(&catalog);
+    let catalog_dir = catalog_dir.parent().unwrap_or(&root);
+    let code = args.code.read(&root, catalog_dir, &anchors)?;
+    let report = gaps::gaps(
+        &statements,
+        &code.snapshots,
+        &GapOptions {
+            prefixes: args.prefixes.clone(),
+            excludes: args.excludes.clone(),
+        },
+    )
+    .map_err(anyhow::Error::msg)?;
+    if args.json {
+        println!("{:#}", report.json());
+    } else {
+        print!("{}", report.markdown());
+    }
+    Ok(())
+}
+
+fn show_lookup(looking_up: &LookingUp) -> Result<ExitCode> {
+    let (root, catalog) = looking_up.catalog.locate()?;
+    let statements =
+        stele_plan::load_catalog(&DirReader(root.clone()), &catalog).map_err(anyhow::Error::msg)?;
+    let standings = if root.join(&catalog).with_file_name(APPROVALS_FILE).is_file() {
+        let anchors = realized_anchors(&statements);
+        let code = if anchors.is_empty() {
+            None
+        } else {
+            let catalog_dir = root.join(&catalog);
+            let catalog_dir = catalog_dir.parent().unwrap_or(&root);
+            Some(looking_up.code.read(&root, catalog_dir, &anchors)?)
+        };
+        report::standings(&root, &catalog, code.as_ref())
+            .map_err(anyhow::Error::msg)?
+            .map(|standings| standings.of)
+            .unwrap_or_default()
+    } else {
+        BTreeMap::new()
+    };
+    let result = lookup::lookup(
+        &statements,
+        &standings,
+        looking_up.query.as_deref(),
+        looking_up.kind.map(Into::into),
+    );
+    if looking_up.json {
+        println!("{:#}", result.json());
+    } else {
+        print!("{}", result.markdown());
+    }
+    if result.query.is_some() && result.matches.is_empty() {
+        Ok(ExitCode::from(1))
+    } else {
+        Ok(ExitCode::SUCCESS)
+    }
 }
 
 /// Print which statements the change from `base` to `head`, or to the

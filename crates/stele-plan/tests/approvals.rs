@@ -635,7 +635,7 @@ fn a_missing_log_is_empty_and_malformed_entries_are_rejected_with_their_line() {
     for (source, error) in [
         (
             entry.replace("kind: intent", "kind: statement"),
-            "intent/approvals.stele:3: approval of x has unknown kind statement; expected intent, definition, exception, channel or example",
+            "intent/approvals.stele:3: approval of x has unknown kind statement; expected intent, definition, exception, channel, term or example",
         ),
         (
             entry.replace("action: approve", "action: revoke"),
@@ -701,4 +701,95 @@ fn a_missing_log_is_empty_and_malformed_entries_are_rejected_with_their_line() {
     ] {
         assert_eq!(Log::parse(&source, LEDGER).unwrap_err(), error, "{source}");
     }
+}
+
+#[test]
+fn terms_and_definition_term_links_approve_reconfirm_and_block_removal() {
+    let project = Project::new();
+    project.write(
+        CATALOG,
+        r#"catalog fixture {
+  term base_term {
+    text: "Base vocabulary item."
+    aliases: ["Base"]
+  }
+  term derived_term {
+    text: "Derived vocabulary item."
+    relates: [base_term]
+  }
+  intent results_are_honest {
+    text: "Results stay honest."
+  }
+  definition walk_exit_status {
+    refines: results_are_honest
+    terms: [base_term]
+    text: "Walk reports status honestly."
+  }
+}
+"#,
+    );
+    project
+        .approve(&[
+            "base_term",
+            "derived_term",
+            "results_are_honest",
+            "walk_exit_status",
+        ])
+        .unwrap();
+
+    let log = project.log();
+    let latest = log.latest();
+    assert_eq!(latest["base_term"].kind, ItemKind::Term);
+    assert!(latest["base_term"].links.is_empty());
+    assert_eq!(latest["derived_term"].kind, ItemKind::Term);
+    assert_eq!(
+        latest["derived_term"].links,
+        BTreeMap::from([(
+            "base_term".to_string(),
+            project.statement_digest("base_term")
+        )])
+    );
+    assert_eq!(
+        latest["walk_exit_status"].links,
+        BTreeMap::from([
+            (
+                "base_term".to_string(),
+                project.statement_digest("base_term")
+            ),
+            (
+                "results_are_honest".to_string(),
+                project.statement_digest("results_are_honest")
+            ),
+        ])
+    );
+
+    let refusal = project.remove(&["base_term"]).unwrap_err();
+    assert_eq!(
+        refusal,
+        "cannot remove base_term: approved items still link to it: derived_term, walk_exit_status"
+    );
+
+    project.edit(
+        CATALOG,
+        "Base vocabulary item.",
+        "Updated base vocabulary item.",
+    );
+    project.approve(&["base_term"]).unwrap();
+    project
+        .reconfirm(&["derived_term", "walk_exit_status"])
+        .unwrap();
+    let updated = project.log();
+    assert_eq!(
+        updated.latest()["derived_term"].links["base_term"],
+        project.statement_digest("base_term")
+    );
+    assert_eq!(
+        updated.latest()["walk_exit_status"].links["base_term"],
+        project.statement_digest("base_term")
+    );
+
+    project
+        .remove(&["derived_term", "walk_exit_status", "base_term"])
+        .unwrap();
+    assert_eq!(project.log().latest()["base_term"].action, Action::Remove);
 }

@@ -251,6 +251,7 @@ enum Kind {
     Definition,
     Exception,
     Channel,
+    Term,
     Decision,
     Change,
 }
@@ -260,6 +261,7 @@ const STATEMENTS: &[Kind] = &[
     Kind::Definition,
     Kind::Exception,
     Kind::Channel,
+    Kind::Term,
 ];
 
 impl Kind {
@@ -269,6 +271,7 @@ impl Kind {
             "definition" => Some(Self::Definition),
             "exception" => Some(Self::Exception),
             "channel" => Some(Self::Channel),
+            "term" => Some(Self::Term),
             "decision" => Some(Self::Decision),
             "change" => Some(Self::Change),
             _ => None,
@@ -281,6 +284,7 @@ impl Kind {
             Self::Definition => "definition",
             Self::Exception => "exception",
             Self::Channel => "channel",
+            Self::Term => "term",
             Self::Decision => "decision",
             Self::Change => "change",
         }
@@ -526,50 +530,12 @@ impl Links<'_> {
     fn statement(&self, block: &Block, proposed: bool) -> Result<Proposal, String> {
         let id = block.name.as_str();
         let kind = self.declared[id].kind;
-        let mut allowed = match kind {
-            Kind::Definition => vec!["text", "refines"],
-            Kind::Exception => vec!["text", "narrows", "kind", "channels"],
-            _ => vec!["text"],
-        };
-        if proposed {
-            allowed.extend(["replaces", "examples"]);
-        }
-        if matches!(kind, Kind::Definition | Kind::Exception) {
-            allowed.push("realized_by");
-        }
+        let allowed = allowed_statement_fields(kind, proposed);
         let fields =
             block.fields_by_name(self.path(), &allowed, &format!("{} {id}", block.kind))?;
         let text = self.text(fields.required("text")?, id)?;
-        let statement_kind = match kind {
-            Kind::Definition => {
-                let refines = fields.required("refines")?;
-                StatementKind::Definition {
-                    refines: self.link(
-                        refines,
-                        &refines.value,
-                        &[Kind::Intent],
-                        "an intent",
-                        id,
-                    )?,
-                }
-            }
-            Kind::Exception => self.exception(&fields, id)?,
-            Kind::Channel => StatementKind::Channel,
-            _ => StatementKind::Intent,
-        };
-        let replaces = match fields.get("replaces") {
-            Some(field) => {
-                let target = self.link(field, &field.value, &[kind], &kind.article(), id)?;
-                if !self.declared[&target].in_catalog {
-                    return Err(format!(
-                        "{}: replaces of {id} must name a catalog statement",
-                        self.at(field.line)
-                    ));
-                }
-                Some(target)
-            }
-            None => None,
-        };
+        let statement_kind = self.statement_kind(kind, &fields, id, block.line)?;
+        let replaces = self.replaces(fields.get("replaces"), kind, id)?;
         let statement = Statement {
             id: id.into(),
             text,
@@ -583,6 +549,53 @@ impl Links<'_> {
             replaces,
             examples: self.examples(&fields, id)?,
         })
+    }
+
+    fn statement_kind(
+        &self,
+        kind: Kind,
+        fields: &Fields<'_>,
+        id: &str,
+        line: usize,
+    ) -> Result<StatementKind, String> {
+        match kind {
+            Kind::Definition => {
+                let refines = fields.required("refines")?;
+                Ok(StatementKind::Definition {
+                    refines: self.link(
+                        refines,
+                        &refines.value,
+                        &[Kind::Intent],
+                        "an intent",
+                        id,
+                    )?,
+                    terms: self.links(fields.get("terms"), &[Kind::Term], "a term", id)?,
+                })
+            }
+            Kind::Exception => self.exception(fields, id),
+            Kind::Channel => Ok(StatementKind::Channel),
+            Kind::Term => self.term(fields, id, line),
+            _ => Ok(StatementKind::Intent),
+        }
+    }
+
+    fn replaces(
+        &self,
+        field: Option<&Field>,
+        kind: Kind,
+        id: &str,
+    ) -> Result<Option<String>, String> {
+        let Some(field) = field else {
+            return Ok(None);
+        };
+        let target = self.link(field, &field.value, &[kind], &kind.article(), id)?;
+        if !self.declared[&target].in_catalog {
+            return Err(format!(
+                "{}: replaces of {id} must name a catalog statement",
+                self.at(field.line)
+            ));
+        }
+        Ok(Some(target))
     }
 
     fn exception(&self, fields: &Fields<'_>, id: &str) -> Result<StatementKind, String> {
@@ -619,6 +632,47 @@ impl Links<'_> {
             kind,
             channels,
         })
+    }
+
+    fn term(
+        &self,
+        fields: &Fields<'_>,
+        id: &str,
+        block_line: usize,
+    ) -> Result<StatementKind, String> {
+        let aliases = self.aliases(fields.get("aliases"), id)?;
+        let relates_field = fields.get("relates");
+        let relates = self.links(relates_field, &[Kind::Term], "a term", id)?;
+        if relates.iter().any(|target| target == id) {
+            let line = relates_field.map_or(block_line, |field| field.line);
+            return Err(format!(
+                "{}: relates of {id} cannot name {id} itself",
+                self.at(line)
+            ));
+        }
+        Ok(StatementKind::Term { aliases, relates })
+    }
+
+    fn aliases(&self, field: Option<&Field>, id: &str) -> Result<Vec<String>, String> {
+        let Some(field) = field else {
+            return Ok(Vec::new());
+        };
+        let at = self.at(field.line);
+        let mut aliases = Vec::new();
+        for item in list(field, id, self.path())? {
+            let Value::Str(alias) = item else {
+                return Err(format!("{at}: aliases of {id} must list nonempty strings"));
+            };
+            if alias.trim().is_empty() {
+                return Err(format!("{at}: aliases of {id} must list nonempty strings"));
+            }
+            if aliases.contains(alias) {
+                return Err(format!("{at}: aliases of {id} names {alias:?} twice"));
+            }
+            aliases.push(alias.clone());
+        }
+        aliases.sort();
+        Ok(aliases)
     }
 
     fn examples(&self, fields: &Fields<'_>, id: &str) -> Result<Vec<String>, String> {
@@ -744,6 +798,22 @@ impl Links<'_> {
         anchors.sort();
         Ok(anchors)
     }
+}
+
+fn allowed_statement_fields(kind: Kind, proposed: bool) -> Vec<&'static str> {
+    let mut allowed = match kind {
+        Kind::Definition => vec!["text", "refines", "terms"],
+        Kind::Exception => vec!["text", "narrows", "kind", "channels"],
+        Kind::Term => vec!["text", "aliases", "relates"],
+        _ => vec!["text"],
+    };
+    if proposed {
+        allowed.extend(["replaces", "examples"]);
+    }
+    if matches!(kind, Kind::Definition | Kind::Exception | Kind::Term) {
+        allowed.push("realized_by");
+    }
+    allowed
 }
 
 fn list<'a>(field: &'a Field, id: &str, path: &str) -> Result<&'a [Value], String> {

@@ -162,7 +162,8 @@ fn plan_loads_its_catalog_proposals_decisions_and_changes() {
     assert_eq!(
         proposal.statement.kind,
         StatementKind::Definition {
-            refines: "results_are_honest".into()
+            refines: "results_are_honest".into(),
+            terms: Vec::new(),
         }
     );
 
@@ -657,5 +658,94 @@ fn a_directory_on_disk_loads_like_the_same_files_in_memory() {
     assert_eq!(
         load(&reader, "intent/catalog.stele").unwrap_err(),
         "intent/nested.stele: not imported from intent/catalog.stele"
+    );
+}
+
+#[test]
+fn terms_and_definition_term_links_load_and_validate() {
+    let source = r#"catalog vocab {
+  term snapshot {
+    text: "An extracted graph of one repository tree."
+    aliases: ["Graph", "Code snapshot"]
+    realized_by: ["crates/codemap-graph/src/schema.rs", "crates/codemap/src/lib.rs"]
+  }
+  term edge {
+    text: "A relation between two nodes."
+    relates: [snapshot]
+  }
+  intent honest {
+    text: "Facts stay grounded."
+  }
+  definition deterministic_snapshot {
+    refines: honest
+    terms: [snapshot, edge]
+    text: "Extraction is byte-deterministic."
+  }
+}
+"#;
+    let doc = load(
+        &files(&[("intent/catalog.stele", source)]),
+        "intent/catalog.stele",
+    )
+    .unwrap();
+    assert_eq!(
+        doc.catalog["snapshot"].kind,
+        StatementKind::Term {
+            aliases: vec!["Code snapshot".into(), "Graph".into()],
+            relates: Vec::new(),
+        }
+    );
+    assert_eq!(
+        doc.catalog["snapshot"].realized_by,
+        vec![
+            "crates/codemap-graph/src/schema.rs",
+            "crates/codemap/src/lib.rs"
+        ]
+    );
+    assert_eq!(
+        doc.catalog["edge"].kind,
+        StatementKind::Term {
+            aliases: Vec::new(),
+            relates: vec!["snapshot".into()],
+        }
+    );
+    assert_eq!(
+        doc.catalog["deterministic_snapshot"].kind,
+        StatementKind::Definition {
+            refines: "honest".into(),
+            terms: vec!["edge".into(), "snapshot".into()],
+        }
+    );
+
+    let err = |body: &str| {
+        load(
+            &files(&[("intent/catalog.stele", body)]),
+            "intent/catalog.stele",
+        )
+        .unwrap_err()
+    };
+    assert_eq!(
+        err("catalog v {\n  term a {\n    text: \"A.\"\n    relates: [a]\n  }\n}\n"),
+        "intent/catalog.stele:4: relates of a cannot name a itself"
+    );
+    assert_eq!(
+        err("catalog v {\n  term a {\n    text: \"A.\"\n    aliases: [\"x\", \"x\"]\n  }\n}\n"),
+        "intent/catalog.stele:4: aliases of a names \"x\" twice"
+    );
+    assert_eq!(
+        err("catalog v {\n  term a {\n    text: \"A.\"\n    aliases: [\"   \"]\n  }\n}\n"),
+        "intent/catalog.stele:4: aliases of a must list nonempty strings"
+    );
+    assert_eq!(
+        err(
+            "catalog v {\n  intent g { text: \"Goal.\" }\n  term a {\n    text: \"A.\"\n    relates: [g]\n  }\n}\n"
+        ),
+        "intent/catalog.stele:5: relates of a must name a term, but g is an intent"
+    );
+    assert_eq!(
+        err(
+            "catalog v {\n  intent g { text: \"Goal.\" }\n  definition d {\n    refines: g\n    terms: [g]\n    text: \"Def.\"\n  }\n}\n"
+        ),
+        "intent/catalog.stele:5: terms of d must name a term, but g is an intent"
     );
 }

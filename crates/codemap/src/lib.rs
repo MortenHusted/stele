@@ -80,6 +80,7 @@ pub(crate) mod python_resolve;
 pub mod python_semantic;
 #[cfg(unix)]
 pub mod python_syntax;
+pub mod readiness;
 pub(crate) mod resolve;
 pub(crate) mod ruby_lex;
 pub(crate) mod ruby_lsp;
