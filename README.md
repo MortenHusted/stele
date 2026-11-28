@@ -318,8 +318,15 @@ walks through shaping and recording a human decision.
 `stele intent` backs the catalog with evidence: tests tagged as examples
 of a statement, their failing and passing runs (`stele intent record`),
 approvals by name (`stele intent approve`), and the code that realizes
-each statement. `stele intent report` gives every statement its standing,
-and `stele intent impact main` lists the statements a change touches.
+each statement. Catalogs also record approved domain vocabulary as `term`
+blocks with optional `aliases`, `relates`, and `realized_by` anchors, and
+definitions can link to terms with `terms`. `stele intent report` gives
+every statement its standing, `stele intent lookup` searches terms and
+statements by ID, alias, wording or anchor, `stele intent gaps` lists
+files and declarations not yet mapped by the catalog, `stele intent impact
+main` lists the statements a change touches, and `stele readiness` reports
+Git state, tracked languages, resolver status, catalog standings and
+ready or blocked checks without spawning an LSP server.
 The skill's `references/plans.md` and `references/catalog.md` describe
 the formats.
 
