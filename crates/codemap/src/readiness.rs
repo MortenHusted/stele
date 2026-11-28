@@ -120,9 +120,9 @@ fn collect_tracked_languages(
 }
 
 fn classify_tracked_file(rel: &str) -> Option<Language> {
-    ALL_LANGUAGES
-        .into_iter()
-        .find(|&language| git::is_source_path(language, rel) && !git::outside_source_tree(language, rel))
+    ALL_LANGUAGES.into_iter().find(|&language| {
+        git::is_source_path(language, rel) && !git::outside_source_tree(language, rel)
+    })
 }
 
 fn syntax_readiness(language: Language) -> ReadinessState {
@@ -185,7 +185,8 @@ fn probe_php_resolver() -> ResolverStatus {
             detail: path.display().to_string(),
         },
         php_lsp::Availability::Absent => ResolverStatus::Missing {
-            reason: "CODEMAP_PHP_TOOL_BUNDLE is not set or does not match the pinned composer.lock".into(),
+            reason: "CODEMAP_PHP_TOOL_BUNDLE is not set or does not match the pinned composer.lock"
+                .into(),
         },
     }
 }

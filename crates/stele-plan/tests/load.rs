@@ -683,7 +683,11 @@ fn terms_and_definition_term_links_load_and_validate() {
   }
 }
 "#;
-    let doc = load(&files(&[("intent/catalog.stele", source)]), "intent/catalog.stele").unwrap();
+    let doc = load(
+        &files(&[("intent/catalog.stele", source)]),
+        "intent/catalog.stele",
+    )
+    .unwrap();
     assert_eq!(
         doc.catalog["snapshot"].kind,
         StatementKind::Term {
@@ -733,11 +737,15 @@ fn terms_and_definition_term_links_load_and_validate() {
         "intent/catalog.stele:4: aliases of a must list nonempty strings"
     );
     assert_eq!(
-        err("catalog v {\n  intent g { text: \"Goal.\" }\n  term a {\n    text: \"A.\"\n    relates: [g]\n  }\n}\n"),
+        err(
+            "catalog v {\n  intent g { text: \"Goal.\" }\n  term a {\n    text: \"A.\"\n    relates: [g]\n  }\n}\n"
+        ),
         "intent/catalog.stele:5: relates of a must name a term, but g is an intent"
     );
     assert_eq!(
-        err("catalog v {\n  intent g { text: \"Goal.\" }\n  definition d {\n    refines: g\n    terms: [g]\n    text: \"Def.\"\n  }\n}\n"),
+        err(
+            "catalog v {\n  intent g { text: \"Goal.\" }\n  definition d {\n    refines: g\n    terms: [g]\n    text: \"Def.\"\n  }\n}\n"
+        ),
         "intent/catalog.stele:5: terms of d must name a term, but g is an intent"
     );
 }

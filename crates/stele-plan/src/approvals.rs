@@ -376,9 +376,7 @@ fn approval(
                     .chain(terms.iter().map(String::as_str))
                     .collect(),
                 StatementKind::Exception { narrows, .. } => vec![narrows.as_str()],
-                StatementKind::Term { relates, .. } => {
-                    relates.iter().map(String::as_str).collect()
-                }
+                StatementKind::Term { relates, .. } => relates.iter().map(String::as_str).collect(),
                 StatementKind::Intent | StatementKind::Channel => Vec::new(),
             };
             Ok(Entry {

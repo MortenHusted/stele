@@ -328,11 +328,7 @@ fn show_lookup(looking_up: &LookingUp) -> Result<ExitCode> {
     let (root, catalog) = looking_up.catalog.locate()?;
     let statements =
         stele_plan::load_catalog(&DirReader(root.clone()), &catalog).map_err(anyhow::Error::msg)?;
-    let standings = if root
-        .join(&catalog)
-        .with_file_name(APPROVALS_FILE)
-        .is_file()
-    {
+    let standings = if root.join(&catalog).with_file_name(APPROVALS_FILE).is_file() {
         let anchors = realized_anchors(&statements);
         let code = if anchors.is_empty() {
             None

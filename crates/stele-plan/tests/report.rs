@@ -1042,14 +1042,26 @@ fn domain_terms_verify_on_approval_map_anchors_and_propagate_staleness() {
     assert_eq!(approved.standings["edge"], "verified");
 
     let statements = section(&approved.markdown, "Statements");
-    assert!(statements.contains("### `snapshot` (term): verified"), "{statements}");
-    assert!(statements.contains("- Aliases: `Code snapshot`"), "{statements}");
-    assert!(statements.contains("### `edge` (term): verified"), "{statements}");
+    assert!(
+        statements.contains("### `snapshot` (term): verified"),
+        "{statements}"
+    );
+    assert!(
+        statements.contains("- Aliases: `Code snapshot`"),
+        "{statements}"
+    );
+    assert!(
+        statements.contains("### `edge` (term): verified"),
+        "{statements}"
+    );
     assert!(statements.contains("- Relates: `snapshot`"), "{statements}");
     assert!(statements.contains("- Terms: `snapshot`"), "{statements}");
 
     let map = section(&approved.markdown, "Map");
-    assert!(map.contains("- `snapshot` (term) is realized by `src/main.rs`"), "{map}");
+    assert!(
+        map.contains("- `snapshot` (term) is realized by `src/main.rs`"),
+        "{map}"
+    );
     assert!(map.contains("- `edge` (term)"), "{map}");
 
     project.edit(

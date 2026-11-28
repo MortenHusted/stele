@@ -253,7 +253,10 @@ pub fn gaps(
         .iter()
         .flat_map(|snapshot| &snapshot.nodes)
         .filter(|node| {
-            is_declaration(node) && scope.in_scope_files.contains(node.provenance.rel_path.as_str())
+            is_declaration(node)
+                && scope
+                    .in_scope_files
+                    .contains(node.provenance.rel_path.as_str())
         })
     {
         let coverage = anchors.classify_declaration(node);
@@ -279,7 +282,11 @@ pub fn gaps(
         .values_mut()
         .chain(mapped_by_file_symbols.values_mut())
     {
-        entries.sort_by(|a, b| a.line.cmp(&b.line).then_with(|| a.symbol_key.cmp(&b.symbol_key)));
+        entries.sort_by(|a, b| {
+            a.line
+                .cmp(&b.line)
+                .then_with(|| a.symbol_key.cmp(&b.symbol_key))
+        });
     }
 
     Ok(GapReport {

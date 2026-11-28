@@ -178,9 +178,17 @@ fn product_revision_includes_terms_and_definition_term_links() {
 }
 "#;
     let rev = revision(catalog, plan);
-    assert!(rev.wording.contains("Existing term: account"), "{}", rev.wording);
+    assert!(
+        rev.wording.contains("Existing term: account"),
+        "{}",
+        rev.wording
+    );
     assert!(rev.wording.contains("Aliases: Tenant"), "{}", rev.wording);
-    assert!(rev.wording.contains("Existing term: workspace"), "{}", rev.wording);
+    assert!(
+        rev.wording.contains("Existing term: workspace"),
+        "{}",
+        rev.wording
+    );
     assert!(rev.wording.contains("Relates: account"), "{}", rev.wording);
     assert!(rev.wording.contains("Terms: workspace"), "{}", rev.wording);
 }

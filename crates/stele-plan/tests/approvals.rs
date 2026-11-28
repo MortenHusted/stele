@@ -769,7 +769,11 @@ fn terms_and_definition_term_links_approve_reconfirm_and_block_removal() {
         "cannot remove base_term: approved items still link to it: derived_term, walk_exit_status"
     );
 
-    project.edit(CATALOG, "Base vocabulary item.", "Updated base vocabulary item.");
+    project.edit(
+        CATALOG,
+        "Base vocabulary item.",
+        "Updated base vocabulary item.",
+    );
     project.approve(&["base_term"]).unwrap();
     project
         .reconfirm(&["derived_term", "walk_exit_status"])

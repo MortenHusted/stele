@@ -252,13 +252,19 @@ fn reverse_references(catalog: &BTreeMap<String, Statement>) -> BTreeMap<&str, B
         let source = statement.id.as_str();
         match &statement.kind {
             StatementKind::Definition { refines, terms } => {
-                references.entry(refines.as_str()).or_default().insert(source);
+                references
+                    .entry(refines.as_str())
+                    .or_default()
+                    .insert(source);
                 for term in terms {
                     references.entry(term.as_str()).or_default().insert(source);
                 }
             }
             StatementKind::Exception { narrows, .. } => {
-                references.entry(narrows.as_str()).or_default().insert(source);
+                references
+                    .entry(narrows.as_str())
+                    .or_default()
+                    .insert(source);
             }
             StatementKind::Term { relates, .. } => {
                 for other in relates {
@@ -312,7 +318,12 @@ fn write_match(out: &mut String, item: &LookupMatch) {
         .standing
         .as_deref()
         .map_or(String::new(), |standing| format!(": {standing}"));
-    let _ = writeln!(out, "### `{}` ({}){standing}\n", item.id, item.kind.as_str());
+    let _ = writeln!(
+        out,
+        "### `{}` ({}){standing}\n",
+        item.id,
+        item.kind.as_str()
+    );
     let _ = writeln!(out, "> {}\n", item.text.replace('\n', "\n> "));
     let _ = writeln!(out, "- File: `{}:{}`", item.file, item.line);
     write_match_kind_fields(out, item);
@@ -403,13 +414,7 @@ fn match_json(item: &LookupMatch) -> Value {
 
 fn code_span(text: &str) -> String {
     let text = text.replace(['\r', '\n'], " ");
-    let ticks = "`".repeat(
-        text.split(|c| c != '`')
-            .map(str::len)
-            .max()
-            .unwrap_or(0)
-            + 1,
-    );
+    let ticks = "`".repeat(text.split(|c| c != '`').map(str::len).max().unwrap_or(0) + 1);
     let pad = if text.starts_with('`') || text.ends_with('`') {
         " "
     } else {

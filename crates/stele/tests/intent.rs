@@ -993,8 +993,7 @@ fn explicit_minitest_record_uses_the_catalog_repository_and_stamps_the_receipt()
     assert_eq!(ledger(dir.path()), "");
 }
 
-#[test]
-fn domain_terms_approve_propagate_staleness_and_support_lookup_cli() {
+fn vocab_project() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("tempdir");
     write(
         dir.path(),
@@ -1023,10 +1022,6 @@ fn domain_terms_approve_propagate_staleness_and_support_lookup_cli() {
     );
     write(dir.path(), "src/lib.rs", "pub fn extract() {}\n");
     commit_all(dir.path());
-
-    let check = stele(dir.path(), &["intent", "check"]);
-    assert_eq!(check.status.code(), Some(0), "{}", stderr(&check));
-
     let approve = stele(
         dir.path(),
         &[
@@ -1041,24 +1036,78 @@ fn domain_terms_approve_propagate_staleness_and_support_lookup_cli() {
         ],
     );
     assert_eq!(approve.status.code(), Some(0), "{}", stderr(&approve));
+    dir
+}
+
+#[test]
+fn domain_terms_approve_and_propagate_staleness_via_cli() {
+    let dir = vocab_project();
+
+    let check = stele(dir.path(), &["intent", "check"]);
+    assert_eq!(check.status.code(), Some(0), "{}", stderr(&check));
 
     let report = stele(dir.path(), &["intent", "report"]);
     assert_eq!(report.status.code(), Some(0), "{}", stderr(&report));
     let report_md = String::from_utf8_lossy(&report.stdout);
-    assert!(report_md.contains("### `snapshot` (term): verified"), "{report_md}");
-    assert!(report_md.contains("### `edge` (term): verified"), "{report_md}");
+    assert!(
+        report_md.contains("### `snapshot` (term): verified"),
+        "{report_md}"
+    );
+    assert!(
+        report_md.contains("### `edge` (term): verified"),
+        "{report_md}"
+    );
+
+    let edited = std::fs::read_to_string(dir.path().join("intent/catalog.stele"))
+        .unwrap()
+        .replace(
+            "A deterministic structural snapshot of a repository.",
+            "A pinned structural snapshot of one repository tree.",
+        );
+    write(dir.path(), "intent/catalog.stele", &edited);
+
+    let stale_report = stele(dir.path(), &["intent", "report"]);
+    assert_eq!(stale_report.status.code(), Some(1));
+    let stale_md = String::from_utf8_lossy(&stale_report.stdout);
+    assert!(
+        stale_md.contains("### `snapshot` (term): unapproved"),
+        "{stale_md}"
+    );
+    assert!(stale_md.contains("### `edge` (term): stale"), "{stale_md}");
+    assert!(
+        stale_md.contains("### `snapshot_matches_tree` (definition): stale"),
+        "{stale_md}"
+    );
+}
+
+#[test]
+fn lookup_cli_searches_terms_and_exits_one_on_miss() {
+    let dir = vocab_project();
 
     let lookup_alias = stele(dir.path(), &["intent", "lookup", "call edge"]);
-    assert_eq!(lookup_alias.status.code(), Some(0), "{}", stderr(&lookup_alias));
+    assert_eq!(
+        lookup_alias.status.code(),
+        Some(0),
+        "{}",
+        stderr(&lookup_alias)
+    );
     let alias_md = String::from_utf8_lossy(&lookup_alias.stdout);
-    assert!(alias_md.contains("### `edge` (term): verified"), "{alias_md}");
+    assert!(
+        alias_md.contains("### `edge` (term): verified"),
+        "{alias_md}"
+    );
     assert!(alias_md.contains("- Matched in: alias"), "{alias_md}");
 
     let lookup_json = stele(
         dir.path(),
         &["intent", "lookup", "snapshot", "--kind", "term", "--json"],
     );
-    assert_eq!(lookup_json.status.code(), Some(0), "{}", stderr(&lookup_json));
+    assert_eq!(
+        lookup_json.status.code(),
+        Some(0),
+        "{}",
+        stderr(&lookup_json)
+    );
     let payload: serde_json::Value = serde_json::from_slice(&lookup_json.stdout).unwrap();
     assert_eq!(payload["count"], 2);
     assert_eq!(payload["matches"][0]["id"], "snapshot");
@@ -1078,25 +1127,6 @@ fn domain_terms_approve_propagate_staleness_and_support_lookup_cli() {
         String::from_utf8_lossy(&lookup_miss.stdout).contains("No matches for `no_such_term`."),
         "{}",
         String::from_utf8_lossy(&lookup_miss.stdout)
-    );
-
-    // Editing a term makes related terms and referencing definitions stale.
-    let edited = std::fs::read_to_string(dir.path().join("intent/catalog.stele"))
-        .unwrap()
-        .replace(
-            "A deterministic structural snapshot of a repository.",
-            "A pinned structural snapshot of one repository tree.",
-        );
-    write(dir.path(), "intent/catalog.stele", &edited);
-
-    let stale_report = stele(dir.path(), &["intent", "report"]);
-    assert_eq!(stale_report.status.code(), Some(1));
-    let stale_md = String::from_utf8_lossy(&stale_report.stdout);
-    assert!(stale_md.contains("### `snapshot` (term): unapproved"), "{stale_md}");
-    assert!(stale_md.contains("### `edge` (term): stale"), "{stale_md}");
-    assert!(
-        stale_md.contains("### `snapshot_matches_tree` (definition): stale"),
-        "{stale_md}"
     );
 }
 

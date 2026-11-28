@@ -104,7 +104,10 @@ fn clean_rust_repo_without_resolver_reports_exact_blockers_and_ready_hotspots() 
 
     assert_eq!(report["catalog"]["present"], false);
 
-    assert_eq!(capability(&report, "code_extract_syntax")["status"], "ready");
+    assert_eq!(
+        capability(&report, "code_extract_syntax")["status"],
+        "ready"
+    );
     assert_eq!(capability(&report, "check_hotspots")["status"], "ready");
 
     for name in ["code_extract_calls", "check_architecture", "check_symbols"] {
@@ -129,7 +132,10 @@ fn clean_rust_repo_without_resolver_reports_exact_blockers_and_ready_hotspots() 
     let text = String::from_utf8_lossy(&text_out.stdout);
     assert!(text.contains("Languages: 1 tracked (1 file)"), "{text}");
     assert!(text.contains("Worktree: clean"), "{text}");
-    assert!(text.contains("| rust | 1 | ready | yes | missing"), "{text}");
+    assert!(
+        text.contains("| rust | 1 | ready | yes | missing"),
+        "{text}"
+    );
     assert!(text.contains("`check_hotspots`: ready"), "{text}");
     assert!(text.contains("`check_architecture`: blocked"), "{text}");
     assert!(text.contains("`check_symbols`: blocked"), "{text}");
@@ -254,10 +260,15 @@ fn repo_with_catalog_and_approvals_reports_statement_and_standing_counts() {
     assert_eq!(text_out.status.code(), Some(0));
     let text = String::from_utf8_lossy(&text_out.stdout);
     assert!(
-        text.contains("Statements: 4 total (1 intent, 1 definition, 0 exception, 1 channel, 1 term)"),
+        text.contains(
+            "Statements: 4 total (1 intent, 1 definition, 0 exception, 1 channel, 1 term)"
+        ),
         "{text}"
     );
-    assert!(text.contains("Standings: 2 unverified, 1 verified"), "{text}");
+    assert!(
+        text.contains("Standings: 2 unverified, 1 verified"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -290,7 +301,11 @@ fn missing_explicit_catalog_exits_two_with_prefix() {
 fn catalog_with_prepared_profile_anchor_reports_standings_unverified_cleanly() {
     let repo = init_rust_repo();
     std::fs::create_dir(repo.path().join("scripts")).unwrap();
-    std::fs::write(repo.path().join("scripts/tool.py"), "def run():\n    return 1\n").unwrap();
+    std::fs::write(
+        repo.path().join("scripts/tool.py"),
+        "def run():\n    return 1\n",
+    )
+    .unwrap();
     std::fs::create_dir(repo.path().join("intent")).unwrap();
     std::fs::write(
         repo.path().join("intent/catalog.stele"),

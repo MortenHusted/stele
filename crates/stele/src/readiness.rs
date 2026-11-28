@@ -462,7 +462,10 @@ fn hotspots_capability(
     measured: &[&str],
 ) -> Capability {
     if !has_head {
-        return blocked("check_hotspots", "repository has no commits (HEAD is unborn)");
+        return blocked(
+            "check_hotspots",
+            "repository has no commits (HEAD is unborn)",
+        );
     }
     if probe.languages.is_empty() {
         return blocked(

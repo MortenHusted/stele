@@ -634,7 +634,12 @@ impl Links<'_> {
         })
     }
 
-    fn term(&self, fields: &Fields<'_>, id: &str, block_line: usize) -> Result<StatementKind, String> {
+    fn term(
+        &self,
+        fields: &Fields<'_>,
+        id: &str,
+        block_line: usize,
+    ) -> Result<StatementKind, String> {
         let aliases = self.aliases(fields.get("aliases"), id)?;
         let relates_field = fields.get("relates");
         let relates = self.links(relates_field, &[Kind::Term], "a term", id)?;

@@ -53,7 +53,10 @@ fn lookup_matches_id_alias_text_and_realized_by_with_exact_ordering() {
     let standings = BTreeMap::from([
         ("snapshot".to_string(), "verified".to_string()),
         ("snapshot_edge".to_string(), "verified".to_string()),
-        ("snapshot_is_deterministic".to_string(), "unverified".to_string()),
+        (
+            "snapshot_is_deterministic".to_string(),
+            "unverified".to_string(),
+        ),
     ]);
 
     let by_id = lookup(&cat, &standings, Some("SNAPSHOT"), None);
@@ -80,10 +83,7 @@ fn lookup_matches_id_alias_text_and_realized_by_with_exact_ordering() {
         by_id.matches[2].matched_in,
         [MatchField::Id, MatchField::Text]
     );
-    assert_eq!(
-        by_id.matches[3].referenced_by,
-        ["dirty_snapshot_differs"]
-    );
+    assert_eq!(by_id.matches[3].referenced_by, ["dirty_snapshot_differs"]);
 
     let by_alias = lookup(&cat, &standings, Some("proven edge"), None);
     assert_eq!(by_alias.matches.len(), 1);
@@ -143,7 +143,10 @@ fn lookup_renders_markdown_and_json() {
     );
 
     let md = result.markdown();
-    assert!(md.contains("1 match for `Proven edge` (kind: `term`)."), "{md}");
+    assert!(
+        md.contains("1 match for `Proven edge` (kind: `term`)."),
+        "{md}"
+    );
     assert!(md.contains("### `snapshot_edge` (term): verified"), "{md}");
     assert!(md.contains("- Aliases: `Proven edge`"), "{md}");
     assert!(md.contains("- Relates: `snapshot`"), "{md}");
@@ -164,11 +167,20 @@ fn lookup_renders_markdown_and_json() {
     assert_eq!(json["matches"][0]["id"], "snapshot_edge");
     assert_eq!(json["matches"][0]["kind"], "term");
     assert_eq!(json["matches"][0]["standing"], "verified");
-    assert_eq!(json["matches"][0]["aliases"], serde_json::json!(["Proven edge"]));
-    assert_eq!(json["matches"][0]["relates"], serde_json::json!(["snapshot"]));
+    assert_eq!(
+        json["matches"][0]["aliases"],
+        serde_json::json!(["Proven edge"])
+    );
+    assert_eq!(
+        json["matches"][0]["relates"],
+        serde_json::json!(["snapshot"])
+    );
     assert_eq!(
         json["matches"][0]["referenced_by"],
         serde_json::json!(["snapshot_is_deterministic"])
     );
-    assert_eq!(json["matches"][0]["matched_in"], serde_json::json!(["alias"]));
+    assert_eq!(
+        json["matches"][0]["matched_in"],
+        serde_json::json!(["alias"])
+    );
 }
