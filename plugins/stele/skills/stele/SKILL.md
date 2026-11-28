@@ -31,6 +31,7 @@ project. Only when working on Stele's own source, run the checkout with
 
 | Question | Start with | Details |
 |---|---|---|
+| What can Stele establish for this repository right now (languages, resolvers, catalog, blockers)? | `stele readiness --path .` | [checks](references/checks.md) |
 | Does the evaluation core stay free of presentation code? | `stele check architecture --path . --core <file> --presentation <file>` | [checks](references/checks.md) |
 | Which shipped symbols does nothing reach? | `stele check symbols --path .` | [checks](references/checks.md) |
 | Does any entry point exceed the complexity cutoff? | `stele check hotspots --path .` | [checks](references/checks.md) |
@@ -42,6 +43,8 @@ project. Only when working on Stele's own source, run the checkout with
 | Shape a change, discover missing intent, and show the product wording for confirmation | `stele plan shape plans/<name>.stele` | [plans](references/plans.md) |
 | Plan a change: decisions and ordered changes, tied to intents and the code; what is next? | `stele plan check plans/<name>.stele` | [plans](references/plans.md) |
 | Is what the system is for still true: which statements are verified, what awaits approval? | `stele intent report` | [catalog](references/catalog.md) |
+| What does a domain term mean here, what aliases does it have, and what code realizes it? | `stele intent lookup <query>` | [catalog](references/catalog.md) |
+| Which files and declarations in the codebase have no catalog coverage yet? | `stele intent gaps` | [catalog](references/catalog.md) |
 | Which statements does a code change touch, and which examples need recording again? | `stele intent impact main` | [catalog](references/catalog.md) |
 | Onboard a repository that has no catalog yet | the `stele-onboard` skill | |
 | Can a question be settled by facts and rules? | write a `.stele` file, then `stele spec walk`, `stele spec mutate`, `stele spec render` | [specs](references/specs.md) |

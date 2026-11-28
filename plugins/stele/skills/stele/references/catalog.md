@@ -14,6 +14,48 @@ with evidence and gives it one standing:
 An intent is verified when every definition refining it, and every
 exception narrowing those, is verified.
 
+## Domain terms
+
+A catalog can also record domain vocabulary as `term` blocks with optional
+`aliases`, `relates` links to other terms, and `realized_by` anchors:
+
+```text
+term snapshot {
+  aliases: ["fact graph"]
+  relates: [standing]
+  realized_by: ["rust:crates/codemap-graph/src/schema.rs#Snapshot"]
+  text: "A versioned set of structural facts extracted from one language."
+}
+```
+
+A `definition` may declare `terms: [snapshot]` to depend on named terms.
+A `term` has no channel example obligation: it stands verified once approved
+and fresh. Editing a term's wording, aliases or links makes it `unapproved`
+and marks every related term and referencing definition `stale`.
+
+```sh
+stele intent lookup "fact graph"          # match by ID, alias, wording or anchor
+stele intent lookup --kind term --json    # list every domain term as JSON
+```
+
+`stele intent lookup` exits 0 when matches are found or when no query is
+given, and 1 when a query matches nothing.
+
+## Coverage gaps
+
+`stele intent gaps` compares the codebase against every `realized_by` anchor
+on definitions, exceptions and terms:
+
+```sh
+stele intent gaps --path .
+stele intent gaps --prefix crates/stele-plan/ --exclude tests/ --json
+```
+
+It prints mapped and unmapped counts first for both files and declarations,
+keeps exact symbol coverage separate from file-path coverage, lists unmapped
+symbol keys grouped by file, and exits 2 if any `--prefix` or `--exclude`
+matches no file.
+
 ## Examples
 
 A Cargo example is a `#[test]` in a package's `tests/*.rs`, tagged with the

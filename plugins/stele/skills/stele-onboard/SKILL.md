@@ -17,6 +17,7 @@ examples, runs, approvals and the map; read it first.
 
 ```sh
 stele --version
+stele readiness --path .
 stele intent --help
 stele intro
 stele intent check
@@ -66,12 +67,16 @@ root. For each statement:
 
 - an **intent** says what the system is for, in terms that would survive
   a rewrite of the code;
-- a **definition** refines one intent into a claim a test can check;
+- a **definition** refines one intent into a claim a test can check, and may
+  link to domain terms with `terms: [...]`;
 - an **exception** narrows a definition on named channels;
+- a **term** names a domain concept with optional `aliases`, `relates` links
+  to other terms, and `realized_by` anchors; it settles on approval with no
+  example obligation;
 - a comment above it cites where you found it, such as
   `// from README.md, Usage` or `// from tests/cli.rs`, and says so when
   you inferred it;
-- `realized_by: [...]` on each definition and exception names the code
+- `realized_by: [...]` on each definition, exception and term names the code
   that realizes it, as source paths or symbol keys copied from the last
   field `stele code search` prints. Copy them rather than composing them:
   a method's key carries its type and generics, such as
@@ -83,6 +88,7 @@ beat fifty that read well. Leave out what you cannot cite. Then:
 ```sh
 stele intent check
 stele intent report        # confirm every anchor in the Map section
+stele intent gaps          # see which files and declarations are still unmapped
 ```
 
 ## 4. Tag examples

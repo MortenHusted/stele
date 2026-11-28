@@ -78,6 +78,8 @@ Reach for it when
   Do not reach for it for mutable runtime state, persistence, or clocks.
 
 Check code against a shipped checker
+  stele readiness --path DIR            Git state, languages, resolvers,
+                                        catalog and ready or blocked checks
   stele check architecture|symbols|hotspots|citations --path DIR
   stele check symbols --snapshot FILE   reuse a snapshot, or check C++,
                                         JS/TS, Python, or a dirty tree
@@ -95,7 +97,8 @@ Shape a change
   stele plan shape plans/NAME.stele   inspect proposed behavior and the
                                       intents behind touched code
   intent/catalog.stele                what the system is for: intents,
-                                      definitions, exceptions, channels
+                                      definitions, exceptions, channels,
+                                      domain terms
   plans/NAME.stele                    decisions and ordered changes that
                                       serve them, anchored in the code
   stele plan check plans/NAME.stele   broken links and missing code, then
@@ -107,6 +110,10 @@ Back the catalog with evidence
   stele intent approve IDS --by NAME   record a human's approval
   stele intent report                  each statement's standing, what
                                        awaits approval, and the code map
+  stele intent lookup [QUERY]          search terms and statements by ID,
+                                       alias, wording or anchor
+  stele intent gaps                    files and declarations not yet mapped
+                                       by the catalog
   stele intent impact BASE             the statements a change since BASE
                                        touches, and their examples
   New to a repository? The stele-onboard skill backfills the catalog for
