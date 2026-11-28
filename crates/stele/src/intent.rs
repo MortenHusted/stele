@@ -14,10 +14,11 @@ use stele_plan::approvals::{self, Log};
 use stele_plan::examples::{self, Example};
 use stele_plan::identity::Repo;
 use stele_plan::impact::{impact, parse_hunks};
+use stele_plan::lookup::{self, LookupKind};
 use stele_plan::project::realized_anchors;
 use stele_plan::recorder::{self, CargoTest, Selection};
 use stele_plan::report::{self, Options};
-use stele_plan::{DirReader, INTENT_CHECKER, RUNS_FILE, Statement};
+use stele_plan::{APPROVALS_FILE, DirReader, INTENT_CHECKER, RUNS_FILE, Statement};
 
 use crate::check::CheckLanguage;
 use crate::plan::{Code, languages, locate, work_tree, write};
@@ -59,6 +60,10 @@ pub enum IntentCommand {
     /// examples, then the changed code no statement maps and the examples
     /// whose test changed. Exits 0.
     Impact(Impacting),
+    /// Search catalog statements and domain terms by ID, alias, wording, or
+    /// code anchor. Exits 0 when matches are found or when no query is given,
+    /// and 1 when a query matches nothing.
+    Lookup(LookingUp),
 }
 
 #[derive(clap::Args, Debug)]
@@ -151,6 +156,46 @@ pub struct Impacting {
     catalog: CatalogArg,
 }
 
+#[derive(clap::Args, Debug)]
+pub struct LookingUp {
+    /// Case-insensitive substring to match against ID, alias, wording, or
+    /// `realized_by` anchor. Lists every matching statement when omitted.
+    query: Option<String>,
+    /// Limit results to one statement kind.
+    #[arg(long, value_enum)]
+    kind: Option<StatementKindArg>,
+    /// Print results as JSON.
+    #[arg(long)]
+    json: bool,
+    #[command(flatten)]
+    catalog: CatalogArg,
+    /// The code `realized_by` anchors are checked against when evaluating
+    /// standings.
+    #[command(flatten)]
+    code: Code,
+}
+
+#[derive(clap::ValueEnum, Clone, Copy, Debug)]
+enum StatementKindArg {
+    Term,
+    Intent,
+    Definition,
+    Exception,
+    Channel,
+}
+
+impl From<StatementKindArg> for LookupKind {
+    fn from(kind: StatementKindArg) -> Self {
+        match kind {
+            StatementKindArg::Term => Self::Term,
+            StatementKindArg::Intent => Self::Intent,
+            StatementKindArg::Definition => Self::Definition,
+            StatementKindArg::Exception => Self::Exception,
+            StatementKindArg::Channel => Self::Channel,
+        }
+    }
+}
+
 #[derive(clap::ValueEnum, Clone, Copy, Debug)]
 enum Format {
     Md,
@@ -206,8 +251,51 @@ fn run(command: IntentCommand) -> Result<ExitCode> {
         IntentCommand::Report(reporting) => return write_report(reporting),
         IntentCommand::Checker { out } => write(out.as_deref(), INTENT_CHECKER)?,
         IntentCommand::Impact(impacting) => show_impact(&impacting)?,
+        IntentCommand::Lookup(looking_up) => return show_lookup(&looking_up),
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn show_lookup(looking_up: &LookingUp) -> Result<ExitCode> {
+    let (root, catalog) = looking_up.catalog.locate()?;
+    let statements =
+        stele_plan::load_catalog(&DirReader(root.clone()), &catalog).map_err(anyhow::Error::msg)?;
+    let standings = if root
+        .join(&catalog)
+        .with_file_name(APPROVALS_FILE)
+        .is_file()
+    {
+        let anchors = realized_anchors(&statements);
+        let code = if anchors.is_empty() {
+            None
+        } else {
+            let catalog_dir = root.join(&catalog);
+            let catalog_dir = catalog_dir.parent().unwrap_or(&root);
+            Some(looking_up.code.read(&root, catalog_dir, &anchors)?)
+        };
+        report::standings(&root, &catalog, code.as_ref())
+            .map_err(anyhow::Error::msg)?
+            .map(|standings| standings.of)
+            .unwrap_or_default()
+    } else {
+        BTreeMap::new()
+    };
+    let result = lookup::lookup(
+        &statements,
+        &standings,
+        looking_up.query.as_deref(),
+        looking_up.kind.map(Into::into),
+    );
+    if looking_up.json {
+        println!("{:#}", result.json());
+    } else {
+        print!("{}", result.markdown());
+    }
+    if result.query.is_some() && result.matches.is_empty() {
+        Ok(ExitCode::from(1))
+    } else {
+        Ok(ExitCode::SUCCESS)
+    }
 }
 
 /// Print which statements the change from `base` to `head`, or to the

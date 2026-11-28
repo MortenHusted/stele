@@ -418,5 +418,6 @@ fn described(kind: &StatementKind) -> String {
         StatementKind::Definition { .. } => "a definition".into(),
         StatementKind::Exception { kind, .. } => format!("a {} exception", kind.as_str()),
         StatementKind::Channel => "a channel".into(),
+        StatementKind::Term { .. } => "a term".into(),
     }
 }

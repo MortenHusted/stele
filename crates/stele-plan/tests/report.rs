@@ -1005,3 +1005,61 @@ fn each_example_shows_its_latest_red_and_green_runs_with_its_current_text() {
         "  - `open_exits_one` on `cli`: no red run, no green run"
     );
 }
+
+#[test]
+fn domain_terms_verify_on_approval_map_anchors_and_propagate_staleness() {
+    let project = Project::new();
+    project.edit(
+        CATALOG,
+        "  definition walk_exit_status {\n    refines: results_are_honest\n",
+        concat!(
+            "  term snapshot {\n",
+            "    text: \"A deterministic structural snapshot.\"\n",
+            "    aliases: [\"Code snapshot\"]\n",
+            "    realized_by: [\"src/main.rs\"]\n",
+            "  }\n",
+            "  term edge {\n",
+            "    text: \"A source-backed relation in a snapshot.\"\n",
+            "    relates: [snapshot]\n",
+            "  }\n",
+            "  definition walk_exit_status {\n",
+            "    refines: results_are_honest\n",
+            "    terms: [snapshot]\n",
+        ),
+    );
+
+    let unapproved = project.report_on(None, Some(snapshot())).unwrap();
+    let awaiting = section(&unapproved.markdown, "Awaiting approval");
+    assert!(awaiting.contains("### Terms\n\n- `edge`: "), "{awaiting}");
+    assert_eq!(unapproved.standings["snapshot"], "unapproved");
+    assert_eq!(unapproved.standings["edge"], "unapproved");
+
+    project.approve(&["snapshot", "edge"], "reviewer");
+    project.approve_all();
+    let approved = project.report_on(None, Some(snapshot())).unwrap();
+    assert!(!approved.pending, "{}", approved.markdown);
+    assert_eq!(approved.standings["snapshot"], "verified");
+    assert_eq!(approved.standings["edge"], "verified");
+
+    let statements = section(&approved.markdown, "Statements");
+    assert!(statements.contains("### `snapshot` (term): verified"), "{statements}");
+    assert!(statements.contains("- Aliases: `Code snapshot`"), "{statements}");
+    assert!(statements.contains("### `edge` (term): verified"), "{statements}");
+    assert!(statements.contains("- Relates: `snapshot`"), "{statements}");
+    assert!(statements.contains("- Terms: `snapshot`"), "{statements}");
+
+    let map = section(&approved.markdown, "Map");
+    assert!(map.contains("- `snapshot` (term) is realized by `src/main.rs`"), "{map}");
+    assert!(map.contains("- `edge` (term)"), "{map}");
+
+    project.edit(
+        CATALOG,
+        "A deterministic structural snapshot.",
+        "A pinned structural snapshot.",
+    );
+    let stale = project.report_on(None, Some(snapshot())).unwrap();
+    assert!(stale.pending);
+    assert_eq!(stale.standings["snapshot"], "unapproved");
+    assert_eq!(stale.standings["edge"], "stale");
+    assert_eq!(stale.standings["walk_exit_status"], "stale");
+}

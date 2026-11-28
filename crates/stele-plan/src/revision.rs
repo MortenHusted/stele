@@ -132,13 +132,17 @@ fn product_statements<'a>(
         };
         statements.insert(id.as_str(), statement);
         match &statement.kind {
-            StatementKind::Definition { refines } => pending.push(refines),
+            StatementKind::Definition { refines, terms } => {
+                pending.push(refines);
+                pending.extend(terms);
+            }
             StatementKind::Exception {
                 narrows, channels, ..
             } => {
                 pending.push(narrows);
                 pending.extend(channels);
             }
+            StatementKind::Term { relates, .. } => pending.extend(relates),
             StatementKind::Intent | StatementKind::Channel => {}
         }
     }
@@ -149,7 +153,7 @@ fn render_statement(wording: &mut String, statement: &Statement, proposal: Optio
     let kind = match &statement.kind {
         StatementKind::Intent => "intent".into(),
         StatementKind::Channel => "channel".into(),
-        StatementKind::Definition { refines } => format!("definition of {refines}"),
+        StatementKind::Definition { refines, .. } => format!("definition of {refines}"),
         StatementKind::Exception {
             narrows,
             channels,
@@ -161,6 +165,7 @@ fn render_statement(wording: &mut String, statement: &Statement, proposal: Optio
                 channels.join(", ")
             )
         }
+        StatementKind::Term { .. } => "term".into(),
     };
     let origin = if proposal.is_some() {
         "Proposed"
@@ -169,6 +174,20 @@ fn render_statement(wording: &mut String, statement: &Statement, proposal: Optio
     };
     writeln!(wording, "\n{origin} {kind}: {}", statement.id).unwrap();
     line(wording, "Wording", &statement.text);
+    match &statement.kind {
+        StatementKind::Definition { terms, .. } if !terms.is_empty() => {
+            line(wording, "Terms", &terms.join(", "));
+        }
+        StatementKind::Term { aliases, relates } => {
+            if !aliases.is_empty() {
+                line(wording, "Aliases", &aliases.join(", "));
+            }
+            if !relates.is_empty() {
+                line(wording, "Relates", &relates.join(", "));
+            }
+        }
+        _ => {}
+    }
     if let Some(proposal) = proposal {
         if let Some(previous) = &proposal.replaces {
             line(wording, "Replaces", previous);

@@ -288,7 +288,12 @@ fn statement_facts(
             &[id, &statement_digest(statement)],
         );
         match &statement.kind {
-            StatementKind::Definition { refines } => facts.add(&basis, "refines", &[id, refines]),
+            StatementKind::Definition { refines, terms } => {
+                facts.add(&basis, "refines", &[id, refines]);
+                for term in terms {
+                    facts.add(&basis, "uses_term", &[id, term]);
+                }
+            }
             StatementKind::Exception {
                 narrows,
                 kind,
@@ -298,6 +303,11 @@ fn statement_facts(
                 facts.add(&basis, "exception_kind", &[id, kind.as_str()]);
                 for channel in channels {
                     facts.add(&basis, "scoped_to", &[id, channel]);
+                }
+            }
+            StatementKind::Term { relates, .. } => {
+                for other in relates {
+                    facts.add(&basis, "relates", &[id, other]);
                 }
             }
             StatementKind::Intent | StatementKind::Channel => {}

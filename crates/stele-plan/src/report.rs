@@ -269,8 +269,9 @@ impl Found {
 
 /// The kinds Awaiting approval groups items by, in order, with each
 /// group's heading.
-const KIND_GROUPS: [(&str, &str); 5] = [
+const KIND_GROUPS: [(&str, &str); 6] = [
     ("channel", "Channels"),
+    ("term", "Terms"),
     ("intent", "Intents"),
     ("definition", "Definitions"),
     ("exception", "Exceptions"),
@@ -322,8 +323,11 @@ fn statements(inputs: &Inputs, found: &Found) -> String {
                 block.push_str(&blockquote(&statement.text));
                 let _ = writeln!(block, "- File: `{}:{}`", statement.file, statement.line);
                 match &statement.kind {
-                    StatementKind::Definition { refines } => {
+                    StatementKind::Definition { refines, terms } => {
                         let _ = writeln!(block, "- Refines: `{refines}`");
+                        if !terms.is_empty() {
+                            let _ = writeln!(block, "- Terms: {}", ticked(terms));
+                        }
                     }
                     StatementKind::Exception {
                         narrows,
@@ -336,6 +340,16 @@ fn statements(inputs: &Inputs, found: &Found) -> String {
                             kind.as_str(),
                             ticked(channels)
                         );
+                    }
+                    StatementKind::Term { aliases, relates } => {
+                        if !aliases.is_empty() {
+                            let spans: Vec<String> =
+                                aliases.iter().map(|alias| code_span(alias)).collect();
+                            let _ = writeln!(block, "- Aliases: {}", spans.join(", "));
+                        }
+                        if !relates.is_empty() {
+                            let _ = writeln!(block, "- Relates: {}", ticked(relates));
+                        }
                     }
                     StatementKind::Intent | StatementKind::Channel => {}
                 }
@@ -409,10 +423,10 @@ fn removed(inputs: &Inputs, id: &str, block: &mut String) {
         "- File: removed from the catalog; its approval stands until a removal is approved\n",
     );
     if let Some(entry) = entry {
-        let link = if entry.kind == ItemKind::Definition {
-            "Refines"
-        } else {
-            "Narrows"
+        let link = match entry.kind {
+            ItemKind::Definition => "Refines",
+            ItemKind::Term => "Relates",
+            _ => "Narrows",
         };
         for target in entry.links.keys() {
             let _ = writeln!(block, "- {link}: `{target}`");
@@ -420,9 +434,9 @@ fn removed(inputs: &Inputs, id: &str, block: &mut String) {
     }
 }
 
-/// Each definition and exception with the anchors that realize it and those
-/// the code lacks, then those that name none. `None` for a catalog with no
-/// definition or exception.
+/// Each definition, exception and term with the anchors that realize it and
+/// those the code lacks, then those that name none. `None` for a catalog with
+/// no definition, exception or term.
 fn map(inputs: &Inputs, found: &Found) -> Option<String> {
     let mappable: Vec<_> = inputs
         .catalog
@@ -430,7 +444,9 @@ fn map(inputs: &Inputs, found: &Found) -> Option<String> {
         .filter(|statement| {
             matches!(
                 statement.kind,
-                StatementKind::Definition { .. } | StatementKind::Exception { .. }
+                StatementKind::Definition { .. }
+                    | StatementKind::Exception { .. }
+                    | StatementKind::Term { .. }
             )
         })
         .collect();

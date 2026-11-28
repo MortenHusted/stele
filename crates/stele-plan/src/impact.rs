@@ -154,7 +154,7 @@ pub struct TouchedAnchor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TouchedStatement {
     pub id: String,
-    /// `definition` or `exception`.
+    /// `definition`, `exception` or `term`.
     pub kind: &'static str,
     pub anchors: Vec<TouchedAnchor>,
     /// Every example of the statement, with whether its test changed.

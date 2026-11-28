@@ -68,6 +68,7 @@ fn definition(id: &str, realized_by: &[&str]) -> (String, Statement) {
             line: 1,
             kind: StatementKind::Definition {
                 refines: "goal".into(),
+                terms: Vec::new(),
             },
             realized_by: realized_by
                 .iter()
@@ -428,4 +429,32 @@ fn the_impact_reads_as_markdown_and_as_json() {
         nothing.markdown("`HEAD` to the working tree", &BTreeMap::new()),
         "# Intent impact\n\nChanges from `HEAD` to the working tree.\n\n## Touched statements\n\nNone.\n\n## Changed code no statement maps\n\nNone.\n\n## Examples whose test changed\n\nNone.\n"
     );
+}
+
+#[test]
+fn impact_reports_touched_domain_terms() {
+    let catalog = BTreeMap::from([(
+        "entry_term".to_string(),
+        Statement {
+            id: "entry_term".into(),
+            text: "The main entry point.".into(),
+            file: "intent/catalog.stele".into(),
+            line: 1,
+            kind: StatementKind::Term {
+                aliases: vec!["Entrypoint".into()],
+                relates: Vec::new(),
+            },
+            realized_by: vec!["rust:src/main.rs#entry".into()],
+        },
+    )]);
+    let result = impact(
+        &catalog,
+        &[],
+        &[snapshot()],
+        &[snapshot()],
+        &main_rs(&["-4 +4"]),
+    );
+    assert_eq!(result.statements.len(), 1);
+    assert_eq!(result.statements[0].id, "entry_term");
+    assert_eq!(result.statements[0].kind, "term");
 }

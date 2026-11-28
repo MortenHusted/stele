@@ -76,7 +76,7 @@ pub fn evidence(
         symbols.push(label(id, &statement.text, &basis.source));
         let kind = match &statement.kind {
             StatementKind::Intent => "intent",
-            StatementKind::Definition { refines } => {
+            StatementKind::Definition { refines, .. } => {
                 facts.add(&basis, "refines", &[id, refines]);
                 "definition"
             }
@@ -85,6 +85,7 @@ pub fn evidence(
                 "exception"
             }
             StatementKind::Channel => "channel",
+            StatementKind::Term { .. } => "term",
         };
         facts.add(&basis, "statement", &[id, kind]);
     }

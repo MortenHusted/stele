@@ -26,6 +26,7 @@ fn definition(refines: &str, text: &str) -> Statement {
     statement(
         StatementKind::Definition {
             refines: refines.into(),
+            terms: Vec::new(),
         },
         text,
     )
@@ -418,4 +419,61 @@ fn the_attributes_around_a_test_lead_its_token_serialization() {
             .skip(1)
             .collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn terms_and_definition_term_links_canonicalize_without_changing_legacy_digests() {
+    let legacy_def = definition(
+        "results_are_honest",
+        "walk exits 1 when an expectation is open.",
+    );
+    assert_eq!(
+        canonical_statement(&legacy_def),
+        "intent-digest/1\nstatement: definition\ntext: walk exits 1 when an expectation is open.\nrefines: results_are_honest\n"
+    );
+
+    let def_with_terms = statement(
+        StatementKind::Definition {
+            refines: "results_are_honest".into(),
+            terms: vec!["snapshot".into(), "anchor".into()],
+        },
+        "walk exits 1 when an expectation is open.",
+    );
+    assert_eq!(
+        canonical_statement(&def_with_terms),
+        "intent-digest/1\nstatement: definition\ntext: walk exits 1 when an expectation is open.\nrefines: results_are_honest\nterms: anchor, snapshot\n"
+    );
+    assert_ne!(
+        statement_digest(&legacy_def),
+        statement_digest(&def_with_terms)
+    );
+
+    let bare_term = statement(
+        StatementKind::Term {
+            aliases: Vec::new(),
+            relates: Vec::new(),
+        },
+        "A pinned snapshot.",
+    );
+    assert_eq!(
+        canonical_statement(&bare_term),
+        "intent-digest/1\nstatement: term\ntext: A pinned snapshot.\n"
+    );
+
+    let rich_term = statement(
+        StatementKind::Term {
+            aliases: vec!["Graph".into(), "Code \"snapshot\"".into()],
+            relates: vec!["node".into(), "edge".into()],
+        },
+        "A pinned snapshot.",
+    );
+    assert_eq!(
+        canonical_statement(&rich_term),
+        "intent-digest/1\nstatement: term\ntext: A pinned snapshot.\naliases: \"Code \\\"snapshot\\\"\", \"Graph\"\nrelates: edge, node\n"
+    );
+    assert_ne!(statement_digest(&bare_term), statement_digest(&rich_term));
+
+    let mut with_anchor = rich_term.clone();
+    with_anchor.realized_by = vec!["crates/codemap/src/lib.rs".into()];
+    assert_eq!(statement_digest(&rich_term), statement_digest(&with_anchor));
 }

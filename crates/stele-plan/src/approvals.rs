@@ -21,6 +21,7 @@ pub enum ItemKind {
     Definition,
     Exception,
     Channel,
+    Term,
     Example,
 }
 
@@ -32,6 +33,7 @@ impl ItemKind {
             Self::Definition => "definition",
             Self::Exception => "exception",
             Self::Channel => "channel",
+            Self::Term => "term",
             Self::Example => "example",
         }
     }
@@ -42,6 +44,7 @@ impl ItemKind {
             "definition" => Some(Self::Definition),
             "exception" => Some(Self::Exception),
             "channel" => Some(Self::Channel),
+            "term" => Some(Self::Term),
             "example" => Some(Self::Example),
             _ => None,
         }
@@ -53,6 +56,7 @@ impl ItemKind {
             StatementKind::Definition { .. } => Self::Definition,
             StatementKind::Exception { .. } => Self::Exception,
             StatementKind::Channel => Self::Channel,
+            StatementKind::Term { .. } => Self::Term,
         }
     }
 }
@@ -220,7 +224,7 @@ fn entry(record: &Record, path: &str) -> Result<Entry, String> {
         .and_then(ItemKind::parse)
         .ok_or_else(|| {
             format!(
-                "{}: approval of {item} has unknown kind {}; expected intent, definition, exception, channel or example",
+                "{}: approval of {item} has unknown kind {}; expected intent, definition, exception, channel, term or example",
                 at(field.line),
                 field.value
             )
@@ -367,10 +371,15 @@ fn approval(
 ) -> Result<Entry, String> {
     match item {
         Item::Statement(statement) => {
-            let link = match &statement.kind {
-                StatementKind::Definition { refines } => Some(refines.as_str()),
-                StatementKind::Exception { narrows, .. } => Some(narrows.as_str()),
-                StatementKind::Intent | StatementKind::Channel => None,
+            let targets: Vec<&str> = match &statement.kind {
+                StatementKind::Definition { refines, terms } => std::iter::once(refines.as_str())
+                    .chain(terms.iter().map(String::as_str))
+                    .collect(),
+                StatementKind::Exception { narrows, .. } => vec![narrows.as_str()],
+                StatementKind::Term { relates, .. } => {
+                    relates.iter().map(String::as_str).collect()
+                }
+                StatementKind::Intent | StatementKind::Channel => Vec::new(),
             };
             Ok(Entry {
                 item: statement.id.clone(),
@@ -379,7 +388,7 @@ fn approval(
                 by: by.into(),
                 digest: statement_digest(statement),
                 digest_version: DIGEST_VERSION,
-                links: current_links(catalog, &statement.id, link)?,
+                links: current_links(catalog, &statement.id, &targets)?,
                 channels: Vec::new(),
                 text: Some(statement.text.clone()),
             })
@@ -391,7 +400,7 @@ fn approval(
             by: by.into(),
             digest: example.digest.clone(),
             digest_version: DIGEST_VERSION,
-            links: current_links(catalog, &example.id, Some(&example.statement))?,
+            links: current_links(catalog, &example.id, &[example.statement.as_str()])?,
             channels: example.channels.clone(),
             text: None,
         }),
@@ -401,10 +410,10 @@ fn approval(
 fn current_links(
     catalog: &BTreeMap<String, Statement>,
     id: &str,
-    target: Option<&str>,
+    targets: &[&str],
 ) -> Result<BTreeMap<String, String>, String> {
     let mut links = BTreeMap::new();
-    if let Some(target) = target {
+    for &target in targets {
         let statement = catalog
             .get(target)
             .ok_or_else(|| format!("{id} links to {target}, which is not in the catalog"))?;

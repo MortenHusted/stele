@@ -12,6 +12,7 @@ spec intent_checker {
   symbol definition { label: "Domain definition" }
   symbol exception { label: "Exception" }
   symbol channel { label: "Channel" }
+  symbol term { label: "Domain term" }
   symbol example { label: "Example" }
   symbol approve { label: "Approve" }
   symbol holds_instead { label: "States what holds instead" }
@@ -51,6 +52,10 @@ spec intent_checker {
   relation current_digest { args: [symbol, symbol] roles: [item, digest] reads: "{item} currently reads as {digest}" }
   // A current link from a definition to the intent it refines.
   relation refines { args: [symbol, symbol] roles: [definition, intent] reads: "{definition} refines {intent}" }
+  // A current link from a domain term to a related domain term.
+  relation relates { args: [symbol, symbol] roles: [term, related] reads: "{term} relates to {related}" }
+  // A current link from a definition to a domain term it uses.
+  relation uses_term { args: [symbol, symbol] roles: [definition, term] reads: "{definition} uses the term {term}" }
   // A current link from an exception to the definition it narrows.
   relation narrows { args: [symbol, symbol] roles: [exception, definition] reads: "{exception} narrows {definition}" }
   // A current exception's kind: does_not_apply or holds_instead.
@@ -128,6 +133,10 @@ spec intent_checker {
 
   rule link_by_refines { derive: "link(D, I)" when: { refines: "refines(D, I)" } }
 
+  rule link_by_relates { derive: "link(T, Other)" when: { relates: "relates(T, Other)" } }
+
+  rule link_by_uses_term { derive: "link(D, T)" when: { uses: "uses_term(D, T)" } }
+
   rule link_by_narrows { derive: "link(X, D)" when: { narrows: "narrows(X, D)" } }
 
   rule link_by_exemplifies { derive: "link(E, S)" when: { exemplifies: "exemplifies(E, S)" } }
@@ -149,6 +158,8 @@ spec intent_checker {
   rule judge_definition { derive: "judged(D)" when: { definition: "present(D, definition)" } }
 
   rule judge_exception { derive: "judged(X)" when: { exception: "present(X, exception)" } }
+
+  rule judge_term { derive: "judged(T)" when: { term: "present(T, term)" } }
 
   rule find_removed_link { derive: "link_removed(I, T)" when: { approved: "live_approval(I, _, P, _)" recorded: "log_link(P, T, _)" missing: "!link(I, T)" } }
 
@@ -312,8 +323,10 @@ spec intent_checker {
   fact fixture_ae1_3 { relation: item args: [ae1_def, definition] }
   fact fixture_ae1_4 { relation: current_digest args: [ae1_def, h_ae1_def] }
   fact fixture_ae1_5 { relation: refines args: [ae1_def, ae1_intent] }
+  fact fixture_ae1_5b { relation: uses_term args: [ae1_def, tm_base] }
   fact fixture_ae1_6 { relation: log_entry args: [11, ae1_def, definition, approve, h_ae1_def] }
   fact fixture_ae1_7 { relation: log_link args: [11, ae1_intent, h_ae1_intent] }
+  fact fixture_ae1_7b { relation: log_link args: [11, tm_base, h_tm_base] }
   fact fixture_ae1_8 { relation: item args: [ae1_ex_web, example] }
   fact fixture_ae1_9 { relation: current_digest args: [ae1_ex_web, h_ae1_ex_web] }
   fact fixture_ae1_10 { relation: exemplifies args: [ae1_ex_web, ae1_def] }
@@ -841,6 +854,39 @@ spec intent_checker {
   fact fixture_map_1 { relation: realized args: [ae1_def, "src/gone.rs"] }
   fact fixture_map_2 { relation: anchor_present args: ["rust:src/web.rs#serve"] }
 
+  // Domain terms. An approved fresh term verifies with zero examples, a draft
+  // term is unapproved, and editing a term marks both a related term and a
+  // referencing definition stale.
+
+  fact fixture_tm_0 { relation: item args: [tm_base, term] }
+  fact fixture_tm_1 { relation: current_digest args: [tm_base, h_tm_base] }
+  fact fixture_tm_2 { relation: log_entry args: [200, tm_base, term, approve, h_tm_base] }
+  fact fixture_tm_3 { relation: item args: [tm_rel, term] }
+  fact fixture_tm_4 { relation: current_digest args: [tm_rel, h_tm_rel] }
+  fact fixture_tm_5 { relation: relates args: [tm_rel, tm_base] }
+  fact fixture_tm_6 { relation: log_entry args: [201, tm_rel, term, approve, h_tm_rel] }
+  fact fixture_tm_7 { relation: log_link args: [201, tm_base, h_tm_base] }
+  fact fixture_tm_8 { relation: item args: [tm_draft, term] }
+  fact fixture_tm_9 { relation: current_digest args: [tm_draft, h_tm_draft] }
+  fact fixture_tm_10 { relation: item args: [tm_changed, term] }
+  fact fixture_tm_11 { relation: current_digest args: [tm_changed, h_tm_changed_v2] }
+  fact fixture_tm_12 { relation: log_entry args: [202, tm_changed, term, approve, h_tm_changed] }
+  fact fixture_tm_13 { relation: item args: [tm_stale_rel, term] }
+  fact fixture_tm_14 { relation: current_digest args: [tm_stale_rel, h_tm_stale_rel] }
+  fact fixture_tm_15 { relation: relates args: [tm_stale_rel, tm_changed] }
+  fact fixture_tm_16 { relation: log_entry args: [203, tm_stale_rel, term, approve, h_tm_stale_rel] }
+  fact fixture_tm_17 { relation: log_link args: [203, tm_changed, h_tm_changed] }
+  fact fixture_tm_18 { relation: item args: [tm_intent, intent] }
+  fact fixture_tm_19 { relation: current_digest args: [tm_intent, h_tm_intent] }
+  fact fixture_tm_20 { relation: log_entry args: [204, tm_intent, intent, approve, h_tm_intent] }
+  fact fixture_tm_21 { relation: item args: [tm_def, definition] }
+  fact fixture_tm_22 { relation: current_digest args: [tm_def, h_tm_def] }
+  fact fixture_tm_23 { relation: refines args: [tm_def, tm_intent] }
+  fact fixture_tm_24 { relation: uses_term args: [tm_def, tm_changed] }
+  fact fixture_tm_25 { relation: log_entry args: [205, tm_def, definition, approve, h_tm_def] }
+  fact fixture_tm_26 { relation: log_link args: [205, tm_intent, h_tm_intent] }
+  fact fixture_tm_27 { relation: log_link args: [205, tm_changed, h_tm_changed] }
+
   // ================================================== expectations
 
   // Shared channels.
@@ -1118,17 +1164,39 @@ spec intent_checker {
   expect the_missing_anchor_is_the_gone_file { query: "broken_map(ae1_def, \"src/gone.rs\")" count: 1 }
   expect a_broken_map_leaves_the_standing { query: "standing(ae1_def, verified)" count: 1 }
 
+  // Domain terms.
+
+  expect tm_base_has_one_standing { query: "standing(tm_base, K)" count: 1 }
+  expect tm_base_is_verified { query: "standing(tm_base, verified)" count: 1 }
+  expect tm_base_has_0_reasons { query: "reason(tm_base, R, S)" count: 0 }
+  expect tm_rel_has_one_standing { query: "standing(tm_rel, K)" count: 1 }
+  expect tm_rel_is_verified { query: "standing(tm_rel, verified)" count: 1 }
+  expect tm_rel_has_0_reasons { query: "reason(tm_rel, R, S)" count: 0 }
+  expect tm_draft_has_one_standing { query: "standing(tm_draft, K)" count: 1 }
+  expect tm_draft_is_unapproved { query: "standing(tm_draft, unapproved)" count: 1 }
+  expect tm_draft_reason { query: "reason(tm_draft, not_approved, tm_draft)" count: 1 }
+  expect tm_changed_is_unapproved { query: "standing(tm_changed, unapproved)" count: 1 }
+  expect tm_changed_reason { query: "reason(tm_changed, text_differs, tm_changed)" count: 1 }
+  expect tm_stale_rel_has_one_standing { query: "standing(tm_stale_rel, K)" count: 1 }
+  expect tm_stale_rel_is_stale { query: "standing(tm_stale_rel, stale)" count: 1 }
+  expect tm_stale_rel_names_changed_term { query: "reason(tm_stale_rel, linked_statement_changed, tm_changed)" count: 1 }
+  expect tm_def_has_one_standing { query: "standing(tm_def, K)" count: 1 }
+  expect tm_def_is_stale { query: "standing(tm_def, stale)" count: 1 }
+  expect tm_def_names_changed_term { query: "reason(tm_def, linked_statement_changed, tm_changed)" count: 1 }
+  expect tm_intent_is_unverified { query: "standing(tm_intent, unverified)" count: 1 }
+  expect tm_intent_names_stale_def { query: "reason(tm_intent, unverified_member, tm_def)" count: 1 }
+
   // Totals across the fixture.
 
-  expect every_judged_item_has_a_standing { query: "standing(I, K)" count: 42 }
-  expect ten_items_are_verified { query: "standing(I, verified)" count: 10 }
-  expect three_items_are_unapproved { query: "standing(I, unapproved)" count: 3 }
-  expect three_items_are_stale { query: "standing(I, stale)" count: 3 }
-  expect twenty_six_items_are_unverified { query: "standing(I, unverified)" count: 26 }
-  expect fourteen_items_await_approval { query: "awaiting_approval(I)" count: 14 }
-  expect ten_approval_reasons { query: "approval_reason(I, R, S)" count: 10 }
-  expect fifty_six_standing_reasons { query: "reason(I, R, S)" count: 56 }
-  expect twenty_four_intent_members { query: "intent_member(I, M)" count: 24 }
+  expect every_judged_item_has_a_standing { query: "standing(I, K)" count: 49 }
+  expect twelve_items_are_verified { query: "standing(I, verified)" count: 12 }
+  expect five_items_are_unapproved { query: "standing(I, unapproved)" count: 5 }
+  expect five_items_are_stale { query: "standing(I, stale)" count: 5 }
+  expect twenty_seven_items_are_unverified { query: "standing(I, unverified)" count: 27 }
+  expect eighteen_items_await_approval { query: "awaiting_approval(I)" count: 18 }
+  expect twelve_approval_reasons { query: "approval_reason(I, R, S)" count: 12 }
+  expect sixty_one_standing_reasons { query: "reason(I, R, S)" count: 61 }
+  expect twenty_five_intent_members { query: "intent_member(I, M)" count: 25 }
 
   // ================================================== stress
 

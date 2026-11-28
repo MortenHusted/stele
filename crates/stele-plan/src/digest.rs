@@ -2,6 +2,8 @@
 //! canonical rendering, so an approval or a run names exactly what it
 //! approved or ran.
 
+use std::fmt::Write as _;
+
 use proc_macro2::{Delimiter, Group, Spacing, TokenStream, TokenTree};
 use quote::ToTokens;
 use sha2::{Digest, Sha256};
@@ -26,7 +28,15 @@ pub fn canonical_statement(statement: &Statement) -> String {
     let (kind, links) = match &statement.kind {
         StatementKind::Intent => ("intent", String::new()),
         StatementKind::Channel => ("channel", String::new()),
-        StatementKind::Definition { refines } => ("definition", format!("refines: {refines}\n")),
+        StatementKind::Definition { refines, terms } => {
+            let mut fields = format!("refines: {refines}\n");
+            if !terms.is_empty() {
+                let mut terms = terms.clone();
+                terms.sort();
+                let _ = writeln!(fields, "terms: {}", terms.join(", "));
+            }
+            ("definition", fields)
+        }
         StatementKind::Exception {
             narrows,
             kind,
@@ -42,6 +52,24 @@ pub fn canonical_statement(statement: &Statement) -> String {
                     channels.join(", ")
                 ),
             )
+        }
+        StatementKind::Term { aliases, relates } => {
+            let mut fields = String::new();
+            if !aliases.is_empty() {
+                let mut aliases = aliases.clone();
+                aliases.sort();
+                let quoted: Vec<String> = aliases
+                    .iter()
+                    .map(|alias| crate::syntax::quote(alias))
+                    .collect();
+                let _ = writeln!(fields, "aliases: {}", quoted.join(", "));
+            }
+            if !relates.is_empty() {
+                let mut relates = relates.clone();
+                relates.sort();
+                let _ = writeln!(fields, "relates: {}", relates.join(", "));
+            }
+            ("term", fields)
         }
     };
     format!("intent-digest/{DIGEST_VERSION}\nstatement: {kind}\ntext: {text}\n{links}")

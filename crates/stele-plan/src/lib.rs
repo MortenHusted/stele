@@ -25,6 +25,7 @@ pub mod examples;
 pub mod identity;
 pub mod impact;
 mod load;
+pub mod lookup;
 pub mod minitest;
 pub mod project;
 pub mod recorder;
@@ -55,7 +56,7 @@ pub struct Statement {
     pub file: String,
     pub line: usize,
     pub kind: StatementKind,
-    /// Code anchors that realize a definition or exception, sorted;
+    /// Code anchors that realize a definition, exception or term, sorted;
     /// empty for every other statement. Not part of what is approved.
     pub realized_by: Vec<String>,
 }
@@ -66,6 +67,7 @@ pub enum StatementKind {
     Intent,
     Definition {
         refines: String,
+        terms: Vec<String>,
     },
     Exception {
         narrows: String,
@@ -73,6 +75,10 @@ pub enum StatementKind {
         channels: Vec<String>,
     },
     Channel,
+    Term {
+        aliases: Vec<String>,
+        relates: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

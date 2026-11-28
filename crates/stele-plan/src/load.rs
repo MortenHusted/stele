@@ -251,6 +251,7 @@ enum Kind {
     Definition,
     Exception,
     Channel,
+    Term,
     Decision,
     Change,
 }
@@ -260,6 +261,7 @@ const STATEMENTS: &[Kind] = &[
     Kind::Definition,
     Kind::Exception,
     Kind::Channel,
+    Kind::Term,
 ];
 
 impl Kind {
@@ -269,6 +271,7 @@ impl Kind {
             "definition" => Some(Self::Definition),
             "exception" => Some(Self::Exception),
             "channel" => Some(Self::Channel),
+            "term" => Some(Self::Term),
             "decision" => Some(Self::Decision),
             "change" => Some(Self::Change),
             _ => None,
@@ -281,6 +284,7 @@ impl Kind {
             Self::Definition => "definition",
             Self::Exception => "exception",
             Self::Channel => "channel",
+            Self::Term => "term",
             Self::Decision => "decision",
             Self::Change => "change",
         }
@@ -527,14 +531,15 @@ impl Links<'_> {
         let id = block.name.as_str();
         let kind = self.declared[id].kind;
         let mut allowed = match kind {
-            Kind::Definition => vec!["text", "refines"],
+            Kind::Definition => vec!["text", "refines", "terms"],
             Kind::Exception => vec!["text", "narrows", "kind", "channels"],
+            Kind::Term => vec!["text", "aliases", "relates"],
             _ => vec!["text"],
         };
         if proposed {
             allowed.extend(["replaces", "examples"]);
         }
-        if matches!(kind, Kind::Definition | Kind::Exception) {
+        if matches!(kind, Kind::Definition | Kind::Exception | Kind::Term) {
             allowed.push("realized_by");
         }
         let fields =
@@ -551,10 +556,12 @@ impl Links<'_> {
                         "an intent",
                         id,
                     )?,
+                    terms: self.links(fields.get("terms"), &[Kind::Term], "a term", id)?,
                 }
             }
             Kind::Exception => self.exception(&fields, id)?,
             Kind::Channel => StatementKind::Channel,
+            Kind::Term => self.term(&fields, id, block.line)?,
             _ => StatementKind::Intent,
         };
         let replaces = match fields.get("replaces") {
@@ -619,6 +626,42 @@ impl Links<'_> {
             kind,
             channels,
         })
+    }
+
+    fn term(&self, fields: &Fields<'_>, id: &str, block_line: usize) -> Result<StatementKind, String> {
+        let aliases = self.aliases(fields.get("aliases"), id)?;
+        let relates_field = fields.get("relates");
+        let relates = self.links(relates_field, &[Kind::Term], "a term", id)?;
+        if relates.iter().any(|target| target == id) {
+            let line = relates_field.map_or(block_line, |field| field.line);
+            return Err(format!(
+                "{}: relates of {id} cannot name {id} itself",
+                self.at(line)
+            ));
+        }
+        Ok(StatementKind::Term { aliases, relates })
+    }
+
+    fn aliases(&self, field: Option<&Field>, id: &str) -> Result<Vec<String>, String> {
+        let Some(field) = field else {
+            return Ok(Vec::new());
+        };
+        let at = self.at(field.line);
+        let mut aliases = Vec::new();
+        for item in list(field, id, self.path())? {
+            let Value::Str(alias) = item else {
+                return Err(format!("{at}: aliases of {id} must list nonempty strings"));
+            };
+            if alias.trim().is_empty() {
+                return Err(format!("{at}: aliases of {id} must list nonempty strings"));
+            }
+            if aliases.contains(alias) {
+                return Err(format!("{at}: aliases of {id} names {alias:?} twice"));
+            }
+            aliases.push(alias.clone());
+        }
+        aliases.sort();
+        Ok(aliases)
     }
 
     fn examples(&self, fields: &Fields<'_>, id: &str) -> Result<Vec<String>, String> {
