@@ -241,44 +241,62 @@ pub fn dispatch(command: IntentCommand) -> ExitCode {
 
 fn run(command: IntentCommand) -> Result<ExitCode> {
     match command {
-        IntentCommand::Check(catalog) => {
-            let (base, root) = catalog.locate()?;
-            stele_plan::load_catalog(&DirReader(base), &root).map_err(anyhow::Error::msg)?;
-        }
-        IntentCommand::Approve(Approval { ids, by, catalog }) => {
-            append(&catalog, |_, statements, examples| {
-                approvals::approve(statements, examples, &ids, &by)
-            })?;
-        }
-        IntentCommand::Reconfirm(Approval { ids, by, catalog }) => {
-            append(&catalog, |log, statements, examples| {
-                approvals::reconfirm(log, statements, examples, &ids, &by)
-            })?;
-        }
-        IntentCommand::Remove(Approval { ids, by, catalog }) => {
-            append(&catalog, |log, statements, examples| {
-                approvals::remove(log, statements, examples, &ids, &by)
-            })?;
-        }
-        IntentCommand::Record(Recording {
-            example,
-            channel,
-            source_baseline,
-            runner,
-            catalog,
-        }) => record(
-            &catalog,
-            &Selection { example, channel },
-            source_baseline.as_deref(),
-            runner,
-        )?,
-        IntentCommand::Report(reporting) => return write_report(reporting),
-        IntentCommand::Checker { out } => write(out.as_deref(), INTENT_CHECKER)?,
-        IntentCommand::Impact(impacting) => show_impact(&impacting)?,
-        IntentCommand::Lookup(looking_up) => return show_lookup(&looking_up),
-        IntentCommand::Gaps(args) => show_gaps(&args)?,
+        IntentCommand::Report(reporting) => write_report(reporting),
+        IntentCommand::Lookup(looking_up) => show_lookup(&looking_up),
+        other => run_unit(other).map(|()| ExitCode::SUCCESS),
     }
-    Ok(ExitCode::SUCCESS)
+}
+
+fn run_unit(command: IntentCommand) -> Result<()> {
+    match command {
+        IntentCommand::Check(catalog) => check_catalog(&catalog),
+        IntentCommand::Approve(approval) => run_approval(ApprovalAction::Approve, approval),
+        IntentCommand::Reconfirm(approval) => run_approval(ApprovalAction::Reconfirm, approval),
+        IntentCommand::Remove(approval) => run_approval(ApprovalAction::Remove, approval),
+        IntentCommand::Record(recording) => run_record(recording),
+        IntentCommand::Checker { out } => write(out.as_deref(), INTENT_CHECKER),
+        IntentCommand::Impact(impacting) => show_impact(&impacting),
+        IntentCommand::Gaps(args) => show_gaps(&args),
+        IntentCommand::Report(_) | IntentCommand::Lookup(_) => Ok(()),
+    }
+}
+
+fn check_catalog(catalog: &CatalogArg) -> Result<()> {
+    let (base, root) = catalog.locate()?;
+    stele_plan::load_catalog(&DirReader(base), &root).map_err(anyhow::Error::msg)?;
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+enum ApprovalAction {
+    Approve,
+    Reconfirm,
+    Remove,
+}
+
+fn run_approval(action: ApprovalAction, Approval { ids, by, catalog }: Approval) -> Result<()> {
+    append(&catalog, |log, statements, examples| match action {
+        ApprovalAction::Approve => approvals::approve(statements, examples, &ids, &by),
+        ApprovalAction::Reconfirm => approvals::reconfirm(log, statements, examples, &ids, &by),
+        ApprovalAction::Remove => approvals::remove(log, statements, examples, &ids, &by),
+    })
+}
+
+fn run_record(
+    Recording {
+        example,
+        channel,
+        source_baseline,
+        runner,
+        catalog,
+    }: Recording,
+) -> Result<()> {
+    record(
+        &catalog,
+        &Selection { example, channel },
+        source_baseline.as_deref(),
+        runner,
+    )
 }
 
 fn show_gaps(args: &GapsArgs) -> Result<()> {

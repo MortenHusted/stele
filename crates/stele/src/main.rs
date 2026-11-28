@@ -78,8 +78,7 @@ enum CodeCommand {
 fn main() -> ExitCode {
     match Cli::parse().group {
         Group::Check(args) => check::dispatch(args),
-        Group::Code(CodeCommand::Facts(command)) => codemap::cli::dispatch(command),
-        Group::Code(CodeCommand::Evidence(command)) => codemap_lemmaspec::cli::dispatch(command),
+        Group::Code(command) => dispatch_code(command),
         Group::Spec { args } => lemmaspec::cli::dispatch(args),
         Group::Plan(command) => plan::dispatch(command),
         Group::Intent(command) => intent::dispatch(command),
@@ -88,5 +87,12 @@ fn main() -> ExitCode {
         Group::Readiness(args) => readiness::dispatch(&args),
         Group::Intro => agent::print_intro(),
         Group::Agent(command) => agent::dispatch(command),
+    }
+}
+
+fn dispatch_code(command: CodeCommand) -> ExitCode {
+    match command {
+        CodeCommand::Facts(command) => codemap::cli::dispatch(command),
+        CodeCommand::Evidence(command) => codemap_lemmaspec::cli::dispatch(command),
     }
 }

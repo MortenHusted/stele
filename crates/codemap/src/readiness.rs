@@ -71,43 +71,21 @@ pub fn probe_workspace(path: &Path) -> Result<WorkspaceProbe> {
         .filter(|sha| !sha.is_empty());
     let dirty = git::is_dirty(root_path)?;
 
-    let tracked = git::run(root_path, &["ls-files", "-z"])?;
-    let mut files_by_language: BTreeMap<&'static str, (Language, Vec<String>)> = BTreeMap::new();
-    for raw in tracked.split('\0').filter(|entry| !entry.is_empty()) {
-        let rel = raw.replace('\\', "/");
-        for language in ALL_LANGUAGES {
-            if git::is_source_path(language, &rel) && !git::outside_source_tree(language, &rel) {
-                files_by_language
-                    .entry(language.tag())
-                    .or_insert_with(|| (language, Vec::new()))
-                    .1
-                    .push(rel);
-                break;
-            }
-        }
-    }
-
-    if let Some((_, files)) = files_by_language.get_mut(Language::JsTs.tag()) {
-        if head.is_some() {
-            let _ = js_ts_inventory::filter(root_path, Some("HEAD"), files);
-        }
-    }
-
-    let mut languages = Vec::new();
-    for (tag, (language, mut files)) in files_by_language {
-        files.sort();
-        files.dedup();
-        if files.is_empty() {
-            continue;
-        }
-        languages.push(LanguageProbe {
-            language: tag.to_string(),
-            tracked_files: files.len(),
-            syntax_extract: syntax_readiness(language),
-            measures: measures_policy(language).is_some(),
-            resolver: probe_resolver(language, root_path),
-        });
-    }
+    let files_by_language = collect_tracked_languages(root_path, head.is_some())?;
+    let languages = files_by_language
+        .into_iter()
+        .filter_map(|(tag, (language, mut files))| {
+            files.sort();
+            files.dedup();
+            (!files.is_empty()).then(|| LanguageProbe {
+                language: tag.to_string(),
+                tracked_files: files.len(),
+                syntax_extract: syntax_readiness(language),
+                measures: measures_policy(language).is_some(),
+                resolver: probe_resolver(language, root_path),
+            })
+        })
+        .collect();
 
     Ok(WorkspaceProbe {
         git: GitProbe {
@@ -117,6 +95,34 @@ pub fn probe_workspace(path: &Path) -> Result<WorkspaceProbe> {
         },
         languages,
     })
+}
+
+fn collect_tracked_languages(
+    root_path: &Path,
+    has_head: bool,
+) -> Result<BTreeMap<&'static str, (Language, Vec<String>)>> {
+    let tracked = git::run(root_path, &["ls-files", "-z"])?;
+    let mut files_by_language: BTreeMap<&'static str, (Language, Vec<String>)> = BTreeMap::new();
+    for raw in tracked.split('\0').filter(|entry| !entry.is_empty()) {
+        let rel = raw.replace('\\', "/");
+        if let Some(language) = classify_tracked_file(&rel) {
+            files_by_language
+                .entry(language.tag())
+                .or_insert_with(|| (language, Vec::new()))
+                .1
+                .push(rel);
+        }
+    }
+    if has_head && let Some((_, files)) = files_by_language.get_mut(Language::JsTs.tag()) {
+        let _ = js_ts_inventory::filter(root_path, Some("HEAD"), files);
+    }
+    Ok(files_by_language)
+}
+
+fn classify_tracked_file(rel: &str) -> Option<Language> {
+    ALL_LANGUAGES
+        .into_iter()
+        .find(|&language| git::is_source_path(language, rel) && !git::outside_source_tree(language, rel))
 }
 
 fn syntax_readiness(language: Language) -> ReadinessState {
@@ -136,37 +142,10 @@ fn syntax_readiness(language: Language) -> ReadinessState {
 
 fn probe_resolver(language: Language, repo_root: &Path) -> ResolverStatus {
     match language {
-        Language::Rust => match rust_analyzer::detect_at(repo_root) {
-            rust_analyzer::Availability::Present(detail) => ResolverStatus::Ready { detail },
-            rust_analyzer::Availability::Absent => ResolverStatus::Missing {
-                reason: "rust-analyzer is not available for the pinned toolchain (install with `rustup component add rust-analyzer`)".into(),
-            },
-        },
-        Language::Ruby => match ruby_lsp::detect() {
-            ruby_lsp::Availability::Present(path) => ResolverStatus::Ready {
-                detail: path.display().to_string(),
-            },
-            ruby_lsp::Availability::Absent => ResolverStatus::Missing {
-                reason: "CODEMAP_RUBY_TOOL_BUNDLE is not set".into(),
-            },
-            ruby_lsp::Availability::Unavailable(reason) => ResolverStatus::Missing { reason },
-        },
-        Language::Php => match php_lsp::detect() {
-            php_lsp::Availability::Present(path) => ResolverStatus::Ready {
-                detail: path.display().to_string(),
-            },
-            php_lsp::Availability::Absent => ResolverStatus::Missing {
-                reason: "CODEMAP_PHP_TOOL_BUNDLE is not set or does not match the pinned composer.lock".into(),
-            },
-        },
-        Language::Go => match go_lsp::detect() {
-            go_lsp::Availability::Present(path) => ResolverStatus::Ready {
-                detail: path.display().to_string(),
-            },
-            go_lsp::Availability::Absent => ResolverStatus::Missing {
-                reason: "CODEMAP_GO_TOOL_BUNDLE is not set or does not match the pinned go.sum".into(),
-            },
-        },
+        Language::Rust => probe_rust_resolver(repo_root),
+        Language::Ruby => probe_ruby_resolver(),
+        Language::Php => probe_php_resolver(),
+        Language::Go => probe_go_resolver(),
         Language::Cpp => ResolverStatus::NeedsProfile {
             reason: "requires `--cpp-profile <file>` with `--language cpp --calls required`".into(),
         },
@@ -175,6 +154,49 @@ fn probe_resolver(language: Language, repo_root: &Path) -> ResolverStatus {
         },
         Language::Python => ResolverStatus::NeedsProfile {
             reason: "requires `--python-parser <file>` or `--python-native <file>` with `--language python`".into(),
+        },
+    }
+}
+
+fn probe_rust_resolver(repo_root: &Path) -> ResolverStatus {
+    match rust_analyzer::detect_at(repo_root) {
+        rust_analyzer::Availability::Present(detail) => ResolverStatus::Ready { detail },
+        rust_analyzer::Availability::Absent => ResolverStatus::Missing {
+            reason: "rust-analyzer is not available for the pinned toolchain (install with `rustup component add rust-analyzer`)".into(),
+        },
+    }
+}
+
+fn probe_ruby_resolver() -> ResolverStatus {
+    match ruby_lsp::detect() {
+        ruby_lsp::Availability::Present(path) => ResolverStatus::Ready {
+            detail: path.display().to_string(),
+        },
+        ruby_lsp::Availability::Absent => ResolverStatus::Missing {
+            reason: "CODEMAP_RUBY_TOOL_BUNDLE is not set".into(),
+        },
+        ruby_lsp::Availability::Unavailable(reason) => ResolverStatus::Missing { reason },
+    }
+}
+
+fn probe_php_resolver() -> ResolverStatus {
+    match php_lsp::detect() {
+        php_lsp::Availability::Present(path) => ResolverStatus::Ready {
+            detail: path.display().to_string(),
+        },
+        php_lsp::Availability::Absent => ResolverStatus::Missing {
+            reason: "CODEMAP_PHP_TOOL_BUNDLE is not set or does not match the pinned composer.lock".into(),
+        },
+    }
+}
+
+fn probe_go_resolver() -> ResolverStatus {
+    match go_lsp::detect() {
+        go_lsp::Availability::Present(path) => ResolverStatus::Ready {
+            detail: path.display().to_string(),
+        },
+        go_lsp::Availability::Absent => ResolverStatus::Missing {
+            reason: "CODEMAP_GO_TOOL_BUNDLE is not set or does not match the pinned go.sum".into(),
         },
     }
 }

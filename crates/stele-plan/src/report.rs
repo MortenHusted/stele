@@ -319,68 +319,74 @@ fn statements(inputs: &Inputs, found: &Found) -> String {
         let kind = found.kind(id);
         let mut block = format!("### `{id}` ({kind}): {standing}\n\n");
         match inputs.catalog.get(id) {
-            Some(statement) => {
-                block.push_str(&blockquote(&statement.text));
-                let _ = writeln!(block, "- File: `{}:{}`", statement.file, statement.line);
-                match &statement.kind {
-                    StatementKind::Definition { refines, terms } => {
-                        let _ = writeln!(block, "- Refines: `{refines}`");
-                        if !terms.is_empty() {
-                            let _ = writeln!(block, "- Terms: {}", ticked(terms));
-                        }
-                    }
-                    StatementKind::Exception {
-                        narrows,
-                        kind,
-                        channels,
-                    } => {
-                        let _ = writeln!(
-                            block,
-                            "- Narrows: `{narrows}`\n- Kind: {} on {}",
-                            kind.as_str(),
-                            ticked(channels)
-                        );
-                    }
-                    StatementKind::Term { aliases, relates } => {
-                        if !aliases.is_empty() {
-                            let spans: Vec<String> =
-                                aliases.iter().map(|alias| code_span(alias)).collect();
-                            let _ = writeln!(block, "- Aliases: {}", spans.join(", "));
-                        }
-                        if !relates.is_empty() {
-                            let _ = writeln!(block, "- Relates: {}", ticked(relates));
-                        }
-                    }
-                    StatementKind::Intent | StatementKind::Channel => {}
-                }
-            }
+            Some(statement) => write_statement_body(&mut block, statement),
             None => removed(inputs, id, &mut block),
         }
-        let examples: Vec<&Example> = inputs
-            .examples
-            .examples
-            .iter()
-            .filter(|example| example.statement == *id)
-            .collect();
-        if !examples.is_empty() {
-            block.push_str("- Examples:\n");
-        }
-        for example in examples {
-            for channel in &example.channels {
-                let _ = writeln!(
-                    block,
-                    "  - `{}` on `{channel}`: {}",
-                    example.id,
-                    latest_runs(inputs, example, channel)
-                );
-            }
-        }
+        write_statement_examples(&mut block, inputs, id);
         for reason in found.reasons.get(id).into_iter().flatten() {
             let _ = writeln!(block, "- Reason: {}", found.describe(id, reason));
         }
         blocks.push(block);
     }
     blocks.join("\n")
+}
+
+fn write_statement_body(block: &mut String, statement: &crate::Statement) {
+    block.push_str(&blockquote(&statement.text));
+    let _ = writeln!(block, "- File: `{}:{}`", statement.file, statement.line);
+    match &statement.kind {
+        StatementKind::Definition { refines, terms } => {
+            let _ = writeln!(block, "- Refines: `{refines}`");
+            if !terms.is_empty() {
+                let _ = writeln!(block, "- Terms: {}", ticked(terms));
+            }
+        }
+        StatementKind::Exception {
+            narrows,
+            kind,
+            channels,
+        } => {
+            let _ = writeln!(
+                block,
+                "- Narrows: `{narrows}`\n- Kind: {} on {}",
+                kind.as_str(),
+                ticked(channels)
+            );
+        }
+        StatementKind::Term { aliases, relates } => {
+            if !aliases.is_empty() {
+                let spans: Vec<String> = aliases.iter().map(|alias| code_span(alias)).collect();
+                let _ = writeln!(block, "- Aliases: {}", spans.join(", "));
+            }
+            if !relates.is_empty() {
+                let _ = writeln!(block, "- Relates: {}", ticked(relates));
+            }
+        }
+        StatementKind::Intent | StatementKind::Channel => {}
+    }
+}
+
+fn write_statement_examples(block: &mut String, inputs: &Inputs, id: &str) {
+    let examples: Vec<&Example> = inputs
+        .examples
+        .examples
+        .iter()
+        .filter(|example| example.statement == id)
+        .collect();
+    if examples.is_empty() {
+        return;
+    }
+    block.push_str("- Examples:\n");
+    for example in examples {
+        for channel in &example.channels {
+            let _ = writeln!(
+                block,
+                "  - `{}` on `{channel}`: {}",
+                example.id,
+                latest_runs(inputs, example, channel)
+            );
+        }
+    }
 }
 
 /// The latest failing and passing runs of `example` on `channel` with its

@@ -340,31 +340,26 @@ fn compute_capabilities(probe: &WorkspaceProbe, catalog: &CatalogProbe) -> Vec<C
         })
         .collect();
 
-    let syntax_cap = syntax_capability(probe, has_head, dirty, &direct_syntax);
-    let calls_cap = calls_capability(
-        probe,
+    let calls_ctx = CallsContext {
         has_head,
         dirty,
-        &resolver_ready,
-        &resolver_blockers,
+        has_languages: !probe.languages.is_empty(),
+        resolver_ready: &resolver_ready,
+        resolver_blockers: &resolver_blockers,
+    };
+    let syntax_cap = syntax_capability(probe, has_head, dirty, &direct_syntax);
+    let calls_cap = calls_capability(
+        &calls_ctx,
         "code_extract_calls",
         "working tree is dirty; clean worktree required for default `stele code extract` (pass `--dirty` for working tree)",
     );
     let arch_cap = calls_capability(
-        probe,
-        has_head,
-        dirty,
-        &resolver_ready,
-        &resolver_blockers,
+        &calls_ctx,
         "check_architecture",
         "working tree is dirty; clean worktree required for default `stele check` (use `stele code extract --dirty --calls required` with `stele check architecture --snapshot <file> --allow-dirty`)",
     );
     let symbols_cap = calls_capability(
-        probe,
-        has_head,
-        dirty,
-        &resolver_ready,
-        &resolver_blockers,
+        &calls_ctx,
         "check_symbols",
         "working tree is dirty; clean worktree required for default `stele check` (use `stele code extract --dirty --calls required` with `stele check symbols --snapshot <file> --allow-dirty`)",
     );
@@ -423,38 +418,38 @@ fn syntax_capability(
     ready("code_extract_syntax", None)
 }
 
-fn calls_capability(
-    probe: &WorkspaceProbe,
+struct CallsContext<'a> {
     has_head: bool,
     dirty: bool,
-    resolver_ready: &[&str],
-    resolver_blockers: &[String],
-    name: &str,
-    dirty_message: &str,
-) -> Capability {
-    if !has_head {
+    has_languages: bool,
+    resolver_ready: &'a [&'a str],
+    resolver_blockers: &'a [String],
+}
+
+fn calls_capability(ctx: &CallsContext<'_>, name: &str, dirty_message: &str) -> Capability {
+    if !ctx.has_head {
         return blocked(name, "repository has no commits (HEAD is unborn)");
     }
-    if probe.languages.is_empty() {
+    if !ctx.has_languages {
         return blocked(name, "no tracked source files in a supported language");
     }
-    if resolver_ready.is_empty() {
-        let detail = resolver_blockers.join("; ");
-        if dirty {
+    if ctx.resolver_ready.is_empty() {
+        let detail = ctx.resolver_blockers.join("; ");
+        if ctx.dirty {
             return blocked(name, format!("{dirty_message}; {detail}"));
         }
         return blocked(name, detail);
     }
-    if dirty {
+    if ctx.dirty {
         return blocked(name, dirty_message);
     }
-    let note = if resolver_blockers.is_empty() {
+    let note = if ctx.resolver_blockers.is_empty() {
         None
     } else {
         Some(format!(
             "ready for {}; blocked for {}",
-            resolver_ready.join(", "),
-            resolver_blockers.join("; ")
+            ctx.resolver_ready.join(", "),
+            ctx.resolver_blockers.join("; ")
         ))
     };
     ready(name, note)

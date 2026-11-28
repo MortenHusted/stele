@@ -102,29 +102,12 @@ impl<'a> Scope<'a> {
             .map(|file| file.rel_path.as_str())
             .collect();
 
-        for prefix in &prefixes {
-            if !all_files.iter().any(|path| matches_prefix(path, prefix)) {
-                return Err(format!(
-                    "prefix `{prefix}` matches no file in the snapshots"
-                ));
-            }
-        }
-        for exclude in &excludes {
-            if !all_files.iter().any(|path| matches_prefix(path, exclude)) {
-                return Err(format!(
-                    "exclude prefix `{exclude}` matches no file in the snapshots; refusing so a typo cannot silently hide code"
-                ));
-            }
-        }
+        validate_scope_matches(&all_files, &prefixes, &excludes)?;
 
         let mut in_scope_files = BTreeSet::new();
         let mut excluded_files = 0;
         for path in all_files {
-            let in_prefix = prefixes.is_empty()
-                || prefixes
-                    .iter()
-                    .any(|prefix| matches_prefix(path, prefix));
-            if !in_prefix {
+            if !in_prefix_scope(path, &prefixes) {
                 continue;
             }
             if excludes.iter().any(|exclude| matches_prefix(path, exclude)) {
@@ -141,6 +124,32 @@ impl<'a> Scope<'a> {
             excluded_files,
         })
     }
+}
+
+fn validate_scope_matches(
+    all_files: &BTreeSet<&str>,
+    prefixes: &[String],
+    excludes: &[String],
+) -> Result<(), String> {
+    for prefix in prefixes {
+        if !all_files.iter().any(|path| matches_prefix(path, prefix)) {
+            return Err(format!(
+                "prefix `{prefix}` matches no file in the snapshots"
+            ));
+        }
+    }
+    for exclude in excludes {
+        if !all_files.iter().any(|path| matches_prefix(path, exclude)) {
+            return Err(format!(
+                "exclude prefix `{exclude}` matches no file in the snapshots; refusing so a typo cannot silently hide code"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn in_prefix_scope(path: &str, prefixes: &[String]) -> bool {
+    prefixes.is_empty() || prefixes.iter().any(|prefix| matches_prefix(path, prefix))
 }
 
 struct AnchorIndex<'a> {
@@ -347,30 +356,7 @@ impl GapReport {
     #[must_use]
     pub fn markdown(&self) -> String {
         let mut out = String::from("# Intent coverage gaps\n\n");
-        if !self.prefixes.is_empty() || !self.excludes.is_empty() {
-            let mut parts = Vec::new();
-            if !self.prefixes.is_empty() {
-                let label = if self.prefixes.len() == 1 {
-                    "prefix"
-                } else {
-                    "prefixes"
-                };
-                parts.push(format!("{label} {}", ticked(&self.prefixes)));
-            }
-            if !self.excludes.is_empty() {
-                let noun = if self.excluded_files == 1 {
-                    "file"
-                } else {
-                    "files"
-                };
-                parts.push(format!(
-                    "excluded {} ({} {noun})",
-                    ticked(&self.excludes),
-                    self.excluded_files
-                ));
-            }
-            let _ = writeln!(out, "Scope: {}.\n", parts.join("; "));
-        }
+        self.write_scope_line(&mut out);
 
         out.push_str("## Summary\n\n");
         let _ = writeln!(
@@ -412,6 +398,34 @@ impl GapReport {
         }
 
         out
+    }
+
+    fn write_scope_line(&self, out: &mut String) {
+        if self.prefixes.is_empty() && self.excludes.is_empty() {
+            return;
+        }
+        let mut parts = Vec::new();
+        if !self.prefixes.is_empty() {
+            let label = if self.prefixes.len() == 1 {
+                "prefix"
+            } else {
+                "prefixes"
+            };
+            parts.push(format!("{label} {}", ticked(&self.prefixes)));
+        }
+        if !self.excludes.is_empty() {
+            let noun = if self.excluded_files == 1 {
+                "file"
+            } else {
+                "files"
+            };
+            parts.push(format!(
+                "excluded {} ({} {noun})",
+                ticked(&self.excludes),
+                self.excluded_files
+            ));
+        }
+        let _ = writeln!(out, "Scope: {}.\n", parts.join("; "));
     }
 
     /// Render the coverage gap report as JSON.

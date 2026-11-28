@@ -278,7 +278,9 @@ impl LookupResult {
         let count = self.matches.len();
         let noun = if count == 1 { "match" } else { "matches" };
         let scope = match (&self.query, self.kind) {
-            (Some(query), Some(kind)) => format!(" for {} (kind: `{}`)", code_span(query), kind.as_str()),
+            (Some(query), Some(kind)) => {
+                format!(" for {} (kind: `{}`)", code_span(query), kind.as_str())
+            }
             (Some(query), None) => format!(" for {}", code_span(query)),
             (None, Some(kind)) => format!(" (kind: `{}`)", kind.as_str()),
             (None, None) => String::new(),
@@ -289,53 +291,7 @@ impl LookupResult {
         }
         let _ = writeln!(out, "{count} {noun}{scope}.\n");
         for item in &self.matches {
-            let standing = item
-                .standing
-                .as_deref()
-                .map_or(String::new(), |standing| format!(": {standing}"));
-            let _ = writeln!(
-                out,
-                "### `{}` ({}){standing}\n",
-                item.id,
-                item.kind.as_str()
-            );
-            let _ = writeln!(out, "> {}\n", item.text.replace('\n', "\n> "));
-            let _ = writeln!(out, "- File: `{}:{}`", item.file, item.line);
-            if !item.aliases.is_empty() {
-                let spans: Vec<String> = item.aliases.iter().map(|alias| code_span(alias)).collect();
-                let _ = writeln!(out, "- Aliases: {}", spans.join(", "));
-            }
-            if let Some(refines) = &item.refines {
-                let _ = writeln!(out, "- Refines: `{refines}`");
-            }
-            if !item.terms.is_empty() {
-                let _ = writeln!(out, "- Terms: {}", ticked(&item.terms));
-            }
-            if let Some(narrows) = &item.narrows {
-                let _ = writeln!(out, "- Narrows: `{narrows}`");
-            }
-            if let Some(kind) = item.exception_kind {
-                let _ = writeln!(
-                    out,
-                    "- Kind: {} on {}",
-                    kind.as_str(),
-                    ticked(&item.channels)
-                );
-            }
-            if !item.relates.is_empty() {
-                let _ = writeln!(out, "- Relates: {}", ticked(&item.relates));
-            }
-            if !item.realized_by.is_empty() {
-                let _ = writeln!(out, "- Realized by: {}", ticked(&item.realized_by));
-            }
-            if !item.referenced_by.is_empty() {
-                let _ = writeln!(out, "- Referenced by: {}", ticked(&item.referenced_by));
-            }
-            if !item.matched_in.is_empty() {
-                let fields: Vec<&str> = item.matched_in.iter().map(|f| f.as_str()).collect();
-                let _ = writeln!(out, "- Matched in: {}", fields.join(", "));
-            }
-            out.push('\n');
+            write_match(&mut out, item);
         }
         out
     }
@@ -348,6 +304,59 @@ impl LookupResult {
             "count": self.matches.len(),
             "matches": self.matches.iter().map(match_json).collect::<Vec<_>>(),
         })
+    }
+}
+
+fn write_match(out: &mut String, item: &LookupMatch) {
+    let standing = item
+        .standing
+        .as_deref()
+        .map_or(String::new(), |standing| format!(": {standing}"));
+    let _ = writeln!(out, "### `{}` ({}){standing}\n", item.id, item.kind.as_str());
+    let _ = writeln!(out, "> {}\n", item.text.replace('\n', "\n> "));
+    let _ = writeln!(out, "- File: `{}:{}`", item.file, item.line);
+    write_match_kind_fields(out, item);
+    write_match_refs(out, item);
+    out.push('\n');
+}
+
+fn write_match_kind_fields(out: &mut String, item: &LookupMatch) {
+    if !item.aliases.is_empty() {
+        let spans: Vec<String> = item.aliases.iter().map(|alias| code_span(alias)).collect();
+        let _ = writeln!(out, "- Aliases: {}", spans.join(", "));
+    }
+    if let Some(refines) = &item.refines {
+        let _ = writeln!(out, "- Refines: `{refines}`");
+    }
+    if !item.terms.is_empty() {
+        let _ = writeln!(out, "- Terms: {}", ticked(&item.terms));
+    }
+    if let Some(narrows) = &item.narrows {
+        let _ = writeln!(out, "- Narrows: `{narrows}`");
+    }
+    if let Some(kind) = item.exception_kind {
+        let _ = writeln!(
+            out,
+            "- Kind: {} on {}",
+            kind.as_str(),
+            ticked(&item.channels)
+        );
+    }
+    if !item.relates.is_empty() {
+        let _ = writeln!(out, "- Relates: {}", ticked(&item.relates));
+    }
+}
+
+fn write_match_refs(out: &mut String, item: &LookupMatch) {
+    if !item.realized_by.is_empty() {
+        let _ = writeln!(out, "- Realized by: {}", ticked(&item.realized_by));
+    }
+    if !item.referenced_by.is_empty() {
+        let _ = writeln!(out, "- Referenced by: {}", ticked(&item.referenced_by));
+    }
+    if !item.matched_in.is_empty() {
+        let fields: Vec<&str> = item.matched_in.iter().map(|f| f.as_str()).collect();
+        let _ = writeln!(out, "- Matched in: {}", fields.join(", "));
     }
 }
 

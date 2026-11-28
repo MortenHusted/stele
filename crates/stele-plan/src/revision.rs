@@ -150,23 +150,7 @@ fn product_statements<'a>(
 }
 
 fn render_statement(wording: &mut String, statement: &Statement, proposal: Option<&Proposal>) {
-    let kind = match &statement.kind {
-        StatementKind::Intent => "intent".into(),
-        StatementKind::Channel => "channel".into(),
-        StatementKind::Definition { refines, .. } => format!("definition of {refines}"),
-        StatementKind::Exception {
-            narrows,
-            channels,
-            kind,
-        } => {
-            format!(
-                "exception to {narrows} ({} on {})",
-                kind.as_str(),
-                channels.join(", ")
-            )
-        }
-        StatementKind::Term { .. } => "term".into(),
-    };
+    let kind = statement_kind_label(&statement.kind);
     let origin = if proposal.is_some() {
         "Proposed"
     } else {
@@ -174,7 +158,37 @@ fn render_statement(wording: &mut String, statement: &Statement, proposal: Optio
     };
     writeln!(wording, "\n{origin} {kind}: {}", statement.id).unwrap();
     line(wording, "Wording", &statement.text);
-    match &statement.kind {
+    render_statement_links(wording, &statement.kind);
+    if let Some(proposal) = proposal {
+        if let Some(previous) = &proposal.replaces {
+            line(wording, "Replaces", previous);
+        }
+        for example in &proposal.examples {
+            line(wording, "Example", example);
+        }
+    }
+}
+
+fn statement_kind_label(kind: &StatementKind) -> String {
+    match kind {
+        StatementKind::Intent => "intent".into(),
+        StatementKind::Channel => "channel".into(),
+        StatementKind::Definition { refines, .. } => format!("definition of {refines}"),
+        StatementKind::Exception {
+            narrows,
+            channels,
+            kind,
+        } => format!(
+            "exception to {narrows} ({} on {})",
+            kind.as_str(),
+            channels.join(", ")
+        ),
+        StatementKind::Term { .. } => "term".into(),
+    }
+}
+
+fn render_statement_links(wording: &mut String, kind: &StatementKind) {
+    match kind {
         StatementKind::Definition { terms, .. } if !terms.is_empty() => {
             line(wording, "Terms", &terms.join(", "));
         }
@@ -187,14 +201,6 @@ fn render_statement(wording: &mut String, statement: &Statement, proposal: Optio
             }
         }
         _ => {}
-    }
-    if let Some(proposal) = proposal {
-        if let Some(previous) = &proposal.replaces {
-            line(wording, "Replaces", previous);
-        }
-        for example in &proposal.examples {
-            line(wording, "Example", example);
-        }
     }
 }
 
