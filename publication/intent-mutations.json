@@ -37,6 +37,16 @@
       "patch": "diff --git a/crates/codemap/src/extract.rs b/crates/codemap/src/extract.rs\n--- a/crates/codemap/src/extract.rs\n+++ b/crates/codemap/src/extract.rs\n@@ -1963,7 +1963,10 @@ fn classify_unresolved_target(\n \n /// Serialize a snapshot to canonical JSON (byte-deterministic).\n pub fn to_json(snapshot: &Snapshot) -> Result<String> {\n-    schema::canonical_json(snapshot).context(\"snapshot serialization failed\")\n+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);\n+    let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);\n+    let json = schema::canonical_json(snapshot).context(\"snapshot serialization failed\")?;\n+    Ok(format!(\"{json}{call}\"))\n }\n \n pub fn build_report(\n"
     },
     {
+      "example": "gaps_reject_unmatched_scope_and_read_snapshots",
+      "channel": "cli",
+      "patch": "diff --git a/crates/stele-plan/src/gaps.rs b/crates/stele-plan/src/gaps.rs\n--- a/crates/stele-plan/src/gaps.rs\n+++ b/crates/stele-plan/src/gaps.rs\n@@ -139,7 +139,7 @@ fn validate_scope_matches(\n         }\n     }\n     for exclude in excludes {\n-        if !all_files.iter().any(|path| matches_prefix(path, exclude)) {\n+        if all_files.is_empty() && !all_files.iter().any(|path| matches_prefix(path, exclude)) {\n             return Err(format!(\n                 \"exclude prefix `{exclude}` matches no file in the snapshots; refusing so a typo cannot silently hide code\"\n             ));\n"
+    },
+    {
+      "example": "gaps_report_counts_and_scopes",
+      "channel": "cli",
+      "patch": "diff --git a/crates/stele-plan/src/gaps.rs b/crates/stele-plan/src/gaps.rs\n--- a/crates/stele-plan/src/gaps.rs\n+++ b/crates/stele-plan/src/gaps.rs\n@@ -203,7 +203,7 @@ impl<'a> AnchorIndex<'a> {\n         if self.exact_anchor_files.contains(rel_path) {\n             Coverage::MappedExact\n         } else if self.file_anchors.contains(rel_path) {\n-            Coverage::MappedByFile\n+            Coverage::MappedExact\n         } else {\n             Coverage::Unmapped\n         }\n"
+    },
+    {
       "example": "impact_lists_changed_tests",
       "channel": "cli",
       "patch": "diff --git a/crates/stele-plan/src/impact.rs b/crates/stele-plan/src/impact.rs\n--- a/crates/stele-plan/src/impact.rs\n+++ b/crates/stele-plan/src/impact.rs\n@@ -336,7 +336,7 @@ pub fn impact(\n             .iter()\n             .filter_map(|anchor| touched_anchor(anchor, &before, &after, diff))\n             .collect();\n-        if anchors.is_empty() {\n+        if !anchors.is_empty() {\n             continue;\n         }\n         statements.push(TouchedStatement {\n"
@@ -55,6 +65,11 @@
       "example": "installed_skill_is_the_built_copy",
       "channel": "cli",
       "patch": "diff --git a/crates/stele/src/agent.rs b/crates/stele/src/agent.rs\n--- a/crates/stele/src/agent.rs\n+++ b/crates/stele/src/agent.rs\n@@ -305,7 +305,7 @@ pub fn install_project_skill(project: &Path, agents: &[Agent]) -> Result<Vec<Ins\n         for skill in &SKILLS {\n             let root = project.join(agent.skill_root()).join(skill.name);\n             for (path, content) in skill.files {\n-                files.push(write(&root.join(path), content)?);\n+                files.push(write(&root.join(path), content.trim_end())?);\n             }\n             if *agent == Agent::Codex {\n                 files.push(write(&root.join(\"agents/openai.yaml\"), skill.openai)?);\n"
+    },
+    {
+      "example": "lookup_finds_terms_and_exits_one_on_miss",
+      "channel": "cli",
+      "patch": "diff --git a/crates/stele-plan/src/lookup.rs b/crates/stele-plan/src/lookup.rs\n--- a/crates/stele-plan/src/lookup.rs\n+++ b/crates/stele-plan/src/lookup.rs\n@@ -223,7 +223,7 @@ fn matched_fields(statement: &Statement, needle: &str) -> Vec<MatchField> {\n             .iter()\n             .any(|alias| alias.to_lowercase().contains(needle))\n     {\n-        fields.push(MatchField::Alias);\n+        let _ = MatchField::Alias;\n     }\n     if statement.text.to_lowercase().contains(needle) {\n         fields.push(MatchField::Text);\n"
     },
     {
       "example": "missing_anchor_fails_the_plan",
@@ -87,9 +102,24 @@
       "patch": "diff --git a/crates/stele/src/plan.rs b/crates/stele/src/plan.rs\n--- a/crates/stele/src/plan.rs\n+++ b/crates/stele/src/plan.rs\n@@ -189,7 +189,7 @@ fn print_order(report: &WalkReport) {\n     let mut blocked = Vec::new();\n     for fact in &report.facts {\n         match (fact.relation.as_str(), fact.args.as_slice()) {\n-            (\"ready\", [change]) => ready.push(change.clone()),\n+            (\"ready\", [_]) => {}\n             (\"blocked\", [change, earlier]) => blocked.push(format!(\"{change} (after {earlier})\")),\n             _ => {}\n         }\n"
     },
     {
+      "example": "readiness_reports_blockers_and_ready_checks",
+      "channel": "cli",
+      "patch": "diff --git a/crates/stele/src/readiness.rs b/crates/stele/src/readiness.rs\n--- a/crates/stele/src/readiness.rs\n+++ b/crates/stele/src/readiness.rs\n@@ -326,7 +326,7 @@ fn compute_capabilities(probe: &WorkspaceProbe, catalog: &CatalogProbe) -> Vec<C\n     let resolver_ready: Vec<&str> = probe\n         .languages\n         .iter()\n-        .filter(|lang| matches!(lang.resolver, ResolverStatus::Ready { .. }))\n+        .filter(|lang| !matches!(lang.resolver, ResolverStatus::Ready { .. }))\n         .map(|lang| lang.language.as_str())\n         .collect();\n     let resolver_blockers: Vec<String> = probe\n"
+    },
+    {
+      "example": "readiness_reports_catalog_standings",
+      "channel": "cli",
+      "patch": "diff --git a/crates/stele/src/readiness.rs b/crates/stele/src/readiness.rs\n--- a/crates/stele/src/readiness.rs\n+++ b/crates/stele/src/readiness.rs\n@@ -233,7 +233,10 @@ fn inspect_standings(\n             for standing in standings.of.values() {\n                 *counts.entry(standing.clone()).or_insert(0) += 1;\n             }\n-            (Some(counts), None)\n+            {\n+                let _ = counts;\n+                (None, None)\n+            }\n         }\n         Ok(None) => (None, None),\n         Err(error) => (None, Some(format!(\"standings unverified: {error}\"))),\n"
+    },
+    {
       "example": "surviving_mutant_is_reported",
       "channel": "cli",
       "patch": "diff --git a/crates/lemmaspec/src/mutation.rs b/crates/lemmaspec/src/mutation.rs\n--- a/crates/lemmaspec/src/mutation.rs\n+++ b/crates/lemmaspec/src/mutation.rs\n@@ -156,7 +156,7 @@ pub fn mutate_parsed_artifact(artifact: &Artifact) -> Result<MutationReport, Art\n         .iter()\n         .map(|policy| summarize_policy(policy, &results))\n         .collect();\n-    let status = if summary.survived > 0 {\n+    let status = if summary.survived > usize::MAX - 1 {\n         \"survived\"\n     } else if policies.iter().any(|policy| policy.status == \"vacuous\") {\n         \"vacuous\"\n"
+    },
+    {
+      "example": "terms_approve_and_mark_stale",
+      "channel": "cli",
+      "patch": "diff --git a/crates/stele-plan/src/project.rs b/crates/stele-plan/src/project.rs\n--- a/crates/stele-plan/src/project.rs\n+++ b/crates/stele-plan/src/project.rs\n@@ -307,7 +307,7 @@ fn statement_facts(\n             }\n             StatementKind::Term { relates, .. } => {\n                 for other in relates {\n-                    facts.add(&basis, \"relates\", &[id, other]);\n+                    let _ = other;\n                 }\n             }\n             StatementKind::Intent | StatementKind::Channel => {}\n"
     }
   ]
 }
