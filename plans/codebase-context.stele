@@ -4,81 +4,35 @@
 plan codebase_context {
   use "../intent/catalog.stele" as intent
 
-  intent catalog_names_domain_terms {
-    text: "A catalog records approved domain vocabulary with aliases, relationships, and the code that realizes each term."
-    examples: [
-      "A catalog declares a term with aliases and realized_by anchors, approves it without test examples, and marks referencing terms and definitions stale when its meaning changes.",
-      "stele intent lookup finds matching terms and statements by ID, alias, wording, or code anchor.",
-    ]
-  }
-  definition terms_are_approved_and_searchable {
-    refines: catalog_names_domain_terms
-    realized_by: [
-      "crates/stele-plan/src/lookup.rs",
-      "rust:crates/stele/src/intent.rs#show_lookup",
-    ]
-    text: "A term is settled on approval with no channel example obligation, marks related terms and referencing definitions stale when edited, checks its realized_by anchors, and is searchable through stele intent lookup."
-  }
-
-  intent catalog_reports_coverage_gaps {
-    text: "A developer or agent can see which files and declarations in a codebase have no catalog coverage yet."
-    examples: [
-      "stele intent gaps reports exact mapped and unmapped counts first, separates file-covered declarations from exact symbol-mapped ones, and lists unmapped symbol keys grouped by file.",
-    ]
-  }
-  definition gaps_list_unmapped_code {
-    refines: catalog_reports_coverage_gaps
-    realized_by: [
-      "crates/stele-plan/src/gaps.rs",
-      "rust:crates/stele/src/intent.rs#show_gaps",
-    ]
-    text: "stele intent gaps compares a repository snapshot against the catalog's realized_by anchors, prints mapped and unmapped counts separately for files and declarations, distinguishes exact symbol anchors from file-path anchors, and rejects an exclude prefix that matches no file."
-  }
-
-  intent workspace_reports_readiness {
-    text: "A developer or agent can inspect in one read-only command what Stele can establish for a repository right now."
-    examples: [
-      "stele readiness reports Git state, tracked source counts per language, pinned resolver availability, catalog standing counts, and which shipped checks can run or what blocks them.",
-    ]
-  }
-  definition readiness_reports_capabilities {
-    refines: workspace_reports_readiness
-    realized_by: [
-      "crates/codemap/src/readiness.rs",
-      "crates/stele/src/readiness.rs",
-    ]
-    text: "stele readiness inspects Git state, tracked languages, read-only resolver availability, and catalog status without spawning an LSP server or mutating the working tree."
-  }
-
   decision term_lives_in_intent_catalog {
     scope: product
-    governs: [catalog_names_domain_terms, terms_are_approved_and_searchable]
+    governs: [intent.catalog_names_domain_terms, intent.terms_are_approved_and_searchable]
     text: "Model domain vocabulary as StatementKind::Term inside intent/ catalogs, with optional terms links on definitions, rather than a separate ontology directory."
     rejected: "A separate ontology directory and approval log: duplicates loading, digesting, anchor checks, and impact tracing across two parallel catalogs."
   }
 
   decision term_settles_on_approval {
     scope: product
-    governs: [terms_are_approved_and_searchable]
+    governs: [intent.terms_are_approved_and_searchable]
     text: "A term verifies once approved and fresh, with no channel example obligation. Editing a term marks every term that relates to it and every definition referencing it stale, while existing intent-digest/1 digests stay unchanged when terms is empty."
     rejected: "Requiring red and green test examples on domain terms: vocabulary nouns are settled definitions, not behavioral claims on channels."
   }
 
   decision three_state_gap_coverage {
-    governs: [gaps_list_unmapped_code]
+    governs: [intent.gaps_list_unmapped_code]
     text: "Classify every declaration in scope as MappedExact, MappedByFile, or Unmapped, and report counts before lists."
     rejected: "A binary covered flag: a coarse file-path anchor would hide missing symbol-level precision."
   }
 
   decision readonly_readiness_probe {
-    governs: [readiness_reports_capabilities]
+    governs: [intent.readiness_reports_capabilities]
     text: "Reuse codemap's Git inventory and bounded version/lockfile resolver probes behind one read-only workspace probe, never starting an LSP server or running extraction."
     rejected: "Running extract or spawning LSP servers to probe readiness: slow, noisy, and breaks fail-fast agent orientation."
   }
 
   change add_domain_terms {
     follows: [term_lives_in_intent_catalog, term_settles_on_approval]
-    serves: [catalog_names_domain_terms, terms_are_approved_and_searchable]
+    serves: [intent.catalog_names_domain_terms, intent.terms_are_approved_and_searchable]
     touches: [
       "crates/stele-plan/src/lib.rs",
       "crates/stele-plan/src/load.rs",
@@ -103,7 +57,7 @@ plan codebase_context {
   change add_coverage_gaps {
     after: [add_domain_terms]
     follows: [three_state_gap_coverage]
-    serves: [catalog_reports_coverage_gaps, gaps_list_unmapped_code]
+    serves: [intent.catalog_reports_coverage_gaps, intent.gaps_list_unmapped_code]
     touches: [
       "crates/stele-plan/src/lib.rs",
       "crates/stele/src/intent.rs",
@@ -118,7 +72,7 @@ plan codebase_context {
   change add_workspace_readiness {
     after: [add_domain_terms]
     follows: [readonly_readiness_probe]
-    serves: [workspace_reports_readiness, readiness_reports_capabilities]
+    serves: [intent.workspace_reports_readiness, intent.readiness_reports_capabilities]
     touches: [
       "crates/codemap/src/lib.rs",
       "crates/codemap/src/git.rs",
@@ -135,9 +89,9 @@ plan codebase_context {
     after: [add_domain_terms, add_coverage_gaps, add_workspace_readiness]
     serves: [
       intent.skill_matches_binary,
-      terms_are_approved_and_searchable,
-      gaps_list_unmapped_code,
-      readiness_reports_capabilities,
+      intent.terms_are_approved_and_searchable,
+      intent.gaps_list_unmapped_code,
+      intent.readiness_reports_capabilities,
     ]
     touches: [
       "rust:crates/stele/src/agent.rs#print_intro",
