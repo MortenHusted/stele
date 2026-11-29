@@ -426,3 +426,63 @@ approval {
   links: [workspace_reports_readiness: "sha256:769611f8417dd15545887085e8a52f841a679d7a8fd92c05e0bcb7d12b5d8c1a"]
   text: "stele readiness inspects Git state, tracked languages, read-only resolver availability, and catalog status without spawning an LSP server or mutating the working tree."
 }
+approval {
+  item: terms_approve_and_mark_stale
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:958412ec481989a438d085cb96caaa18ea1f3a0f691d80bc390a0addfb2136e7"
+  digest_version: 1
+  links: [terms_are_approved_and_searchable: "sha256:cced6237ae91ef485759b9795b00c78267f38ea6b7287e0abdb52e62400a5502"]
+  channels: [cli]
+}
+approval {
+  item: lookup_finds_terms_and_exits_one_on_miss
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:8a629cb2468b5496e0cde590a2ac2e24de96923a9320e4c9b125b78f694716b1"
+  digest_version: 1
+  links: [terms_are_approved_and_searchable: "sha256:cced6237ae91ef485759b9795b00c78267f38ea6b7287e0abdb52e62400a5502"]
+  channels: [cli]
+}
+approval {
+  item: gaps_report_counts_and_scopes
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:24d5f10fa4d4b205b07b5d60e80cf2a81b15ca237d386bbd3d9f0a1de5c29f3e"
+  digest_version: 1
+  links: [gaps_list_unmapped_code: "sha256:cf7925ef5649efc13a392b2e9b7eca73fdca3fd75830c0f6ee703aec0b78b69c"]
+  channels: [cli]
+}
+approval {
+  item: gaps_reject_unmatched_scope_and_read_snapshots
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:0d76b84b3696330173743e291f3b7d4ea87f52ce382fa9c82e9f1cddfebe734d"
+  digest_version: 1
+  links: [gaps_list_unmapped_code: "sha256:cf7925ef5649efc13a392b2e9b7eca73fdca3fd75830c0f6ee703aec0b78b69c"]
+  channels: [cli]
+}
+approval {
+  item: readiness_reports_blockers_and_ready_checks
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:c11ff93adca13b5d722bd8768ca13d23b37d3e7cb174db76224d0ba54a7edcb2"
+  digest_version: 1
+  links: [readiness_reports_capabilities: "sha256:529fb374399ed49982f2feca999bd85395bd1276772a23ff34c056f49d5f0c07"]
+  channels: [cli]
+}
+approval {
+  item: readiness_reports_catalog_standings
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:5df13c1cb1ef4bce05ae8a326b999d45489e4308b0ee0f8428d6a6b7f84448e3"
+  digest_version: 1
+  links: [readiness_reports_capabilities: "sha256:529fb374399ed49982f2feca999bd85395bd1276772a23ff34c056f49d5f0c07"]
+  channels: [cli]
+}
