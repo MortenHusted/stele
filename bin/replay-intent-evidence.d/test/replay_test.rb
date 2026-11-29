@@ -11,8 +11,8 @@ class IntentReplayTest < Minitest::Test
 
   def test_owned_mutations_are_complete_unique_and_apply_without_old_metadata
     cases = IntentReplay.cases(JSON.generate(bundle))
-    assert_equal 18, cases.length
-    assert_equal 18, cases.map { |entry| [entry.fetch('example'), entry.fetch('channel')] }.uniq.length
+    assert_equal 24, cases.length
+    assert_equal 24, cases.map { |entry| [entry.fetch('example'), entry.fetch('channel')] }.uniq.length
     repo = File.expand_path('../../..', __dir__)
     cases.each do |entry|
       refute_match(/^index /, entry.fetch('patch'))

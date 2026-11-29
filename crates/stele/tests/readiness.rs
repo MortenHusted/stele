@@ -1,5 +1,7 @@
 //! Integration tests for `stele readiness`.
 
+#![allow(clippy::doc_markdown)] // Example tags name catalog IDs, not code.
+
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -75,6 +77,7 @@ fn capability<'a>(report: &'a Value, name: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("missing capability {name}: {report}"))
 }
 
+/// intent: example readiness_reports_blockers_and_ready_checks exemplifies readiness_reports_capabilities on cli
 #[test]
 fn clean_rust_repo_without_resolver_reports_exact_blockers_and_ready_hotspots() {
     let repo = init_rust_repo();
@@ -178,6 +181,7 @@ fn dirty_worktree_reports_dirty_and_clean_requirement() {
     assert!(text.contains("Worktree: dirty"), "{text}");
 }
 
+/// intent: example readiness_reports_catalog_standings exemplifies readiness_reports_capabilities on cli
 #[test]
 fn repo_with_catalog_and_approvals_reports_statement_and_standing_counts() {
     let repo = init_rust_repo();
