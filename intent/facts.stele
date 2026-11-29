@@ -41,4 +41,18 @@ catalog facts {
     realized_by: ["rust:crates/stele/src/check.rs#check"]
     text: "stele check prints the same report and exits the same way as running stele code evidence, stele code checker and stele spec check by hand."
   }
+  // from plans/codebase-context.stele: read-only workspace orientation.
+  intent workspace_reports_readiness {
+    text: "A developer or agent can inspect in one read-only command what Stele can establish for a repository right now."
+  }
+  // from crates/codemap/src/readiness.rs, crates/stele/src/readiness.rs,
+  // and crates/stele/tests/readiness.rs.
+  definition readiness_reports_capabilities {
+    refines: workspace_reports_readiness
+    realized_by: [
+      "crates/codemap/src/readiness.rs",
+      "crates/stele/src/readiness.rs",
+    ]
+    text: "stele readiness inspects Git state, tracked languages, read-only resolver availability, and catalog status without spawning an LSP server or mutating the working tree."
+  }
 }

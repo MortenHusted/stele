@@ -369,3 +369,60 @@ approval {
   links: [impact_lists_touched_statements: "sha256:d1c3872e28a23100e2d613d080a060825b46f8578899229f9bde450f0798ecf5"]
   channels: [cli]
 }
+approval {
+  item: catalog_names_domain_terms
+  kind: intent
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:3da207882fdd298201d3d989c42ebbc0fda0b45620eae32025b935a64bce52b1"
+  digest_version: 1
+  text: "A catalog records approved domain vocabulary with aliases, relationships, and the code that realizes each term."
+}
+approval {
+  item: terms_are_approved_and_searchable
+  kind: definition
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:cced6237ae91ef485759b9795b00c78267f38ea6b7287e0abdb52e62400a5502"
+  digest_version: 1
+  links: [catalog_names_domain_terms: "sha256:3da207882fdd298201d3d989c42ebbc0fda0b45620eae32025b935a64bce52b1"]
+  text: "A term is settled on approval with no channel example obligation, marks related terms and referencing definitions stale when edited, checks its realized_by anchors, and is searchable through stele intent lookup."
+}
+approval {
+  item: catalog_reports_coverage_gaps
+  kind: intent
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:cf9ca2ce3ae3159191294752a0c4b0159aa4535bb6578b71a7edbec9d8c36811"
+  digest_version: 1
+  text: "A developer or agent can see which files and declarations in a codebase have no catalog coverage yet."
+}
+approval {
+  item: gaps_list_unmapped_code
+  kind: definition
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:cf7925ef5649efc13a392b2e9b7eca73fdca3fd75830c0f6ee703aec0b78b69c"
+  digest_version: 1
+  links: [catalog_reports_coverage_gaps: "sha256:cf9ca2ce3ae3159191294752a0c4b0159aa4535bb6578b71a7edbec9d8c36811"]
+  text: "stele intent gaps compares a repository snapshot against the catalog's realized_by anchors, prints mapped and unmapped counts separately for files and declarations, distinguishes exact symbol anchors from file-path anchors, and rejects an exclude prefix that matches no file."
+}
+approval {
+  item: workspace_reports_readiness
+  kind: intent
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:769611f8417dd15545887085e8a52f841a679d7a8fd92c05e0bcb7d12b5d8c1a"
+  digest_version: 1
+  text: "A developer or agent can inspect in one read-only command what Stele can establish for a repository right now."
+}
+approval {
+  item: readiness_reports_capabilities
+  kind: definition
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:529fb374399ed49982f2feca999bd85395bd1276772a23ff34c056f49d5f0c07"
+  digest_version: 1
+  links: [workspace_reports_readiness: "sha256:769611f8417dd15545887085e8a52f841a679d7a8fd92c05e0bcb7d12b5d8c1a"]
+  text: "stele readiness inspects Git state, tracked languages, read-only resolver availability, and catalog status without spawning an LSP server or mutating the working tree."
+}

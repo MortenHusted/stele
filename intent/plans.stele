@@ -52,4 +52,30 @@ catalog plans {
     ]
     text: "stele intent impact lists each statement whose realized_by code a change touches, with its standing at HEAD's commit and its examples, then the changed code no statement maps and the examples whose test changed."
   }
+  // from plans/codebase-context.stele: approved domain vocabulary in intent/.
+  intent catalog_names_domain_terms {
+    text: "A catalog records approved domain vocabulary with aliases, relationships, and the code that realizes each term."
+  }
+  // from crates/stele-plan/src/lookup.rs and crates/stele/tests/intent.rs.
+  definition terms_are_approved_and_searchable {
+    refines: catalog_names_domain_terms
+    realized_by: [
+      "crates/stele-plan/src/lookup.rs",
+      "rust:crates/stele/src/intent.rs#show_lookup",
+    ]
+    text: "A term is settled on approval with no channel example obligation, marks related terms and referencing definitions stale when edited, checks its realized_by anchors, and is searchable through stele intent lookup."
+  }
+  // from plans/codebase-context.stele: codebase coverage gaps against realized_by.
+  intent catalog_reports_coverage_gaps {
+    text: "A developer or agent can see which files and declarations in a codebase have no catalog coverage yet."
+  }
+  // from crates/stele-plan/src/gaps.rs and crates/stele/tests/intent.rs.
+  definition gaps_list_unmapped_code {
+    refines: catalog_reports_coverage_gaps
+    realized_by: [
+      "crates/stele-plan/src/gaps.rs",
+      "rust:crates/stele/src/intent.rs#show_gaps",
+    ]
+    text: "stele intent gaps compares a repository snapshot against the catalog's realized_by anchors, prints mapped and unmapped counts separately for files and declarations, distinguishes exact symbol anchors from file-path anchors, and rejects an exclude prefix that matches no file."
+  }
 }
