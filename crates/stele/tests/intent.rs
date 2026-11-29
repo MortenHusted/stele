@@ -4,6 +4,8 @@
 //! and reports the standing of every statement and the code that realizes
 //! it.
 
+#![allow(clippy::doc_markdown)] // Example tags name catalog IDs, not code.
+
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -1039,6 +1041,7 @@ fn vocab_project() -> tempfile::TempDir {
     dir
 }
 
+/// intent: example terms_approve_and_mark_stale exemplifies terms_are_approved_and_searchable on cli
 #[test]
 fn domain_terms_approve_and_propagate_staleness_via_cli() {
     let dir = vocab_project();
@@ -1080,6 +1083,7 @@ fn domain_terms_approve_and_propagate_staleness_via_cli() {
     );
 }
 
+/// intent: example lookup_finds_terms_and_exits_one_on_miss exemplifies terms_are_approved_and_searchable on cli
 #[test]
 fn lookup_cli_searches_terms_and_exits_one_on_miss() {
     let dir = vocab_project();
@@ -1166,6 +1170,7 @@ fn gaps_project() -> tempfile::TempDir {
     dir
 }
 
+/// intent: example gaps_report_counts_and_scopes exemplifies gaps_list_unmapped_code on cli
 #[test]
 fn gaps_cli_reports_counts_scopes_and_json() {
     let dir = gaps_project();
@@ -1243,6 +1248,7 @@ fn gaps_cli_reports_counts_scopes_and_json() {
     );
 }
 
+/// intent: example gaps_reject_unmatched_scope_and_read_snapshots exemplifies gaps_list_unmapped_code on cli
 #[test]
 fn gaps_cli_rejects_unmatched_scope_and_reads_snapshots() {
     let dir = gaps_project();
