@@ -108,6 +108,9 @@ plan review_evidence {
       "plugins/stele/skills/stele-onboard/SKILL.md",
       "README.md",
     ]
+    creates: [
+      "rust:crates/codemap-graph/src/analysis.rs#uncalled_callable",
+    ]
     text: "Refuse processes on a structural snapshot and drop its stderr note, derive refactor's Orphan signals only from a semantic snapshot, end hotspots, refactor and clusters with the call-evidence line including their empty answers, and say in the README and the code reference that a calls-only query needs a semantic snapshot. The Ruby navigation test stops asking a structural snapshot for processes, and the closed-stdout test runs clusters in its place. Tests in crates/stele/tests/qualified_answers.rs hold each acceptance criterion."
   }
 
