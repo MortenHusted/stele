@@ -146,6 +146,42 @@ fn semantic_processes_end_with_the_whole_snapshot_census() {
 }
 
 #[test]
+fn exploration_answers_end_with_the_calls_line() {
+    let (_dir, structural) = structural_entry_calls_work();
+    for (snapshot, calls) in [
+        (structural, UNAVAILABLE),
+        (semantic_entry_calls_work(), SEMANTIC),
+    ] {
+        for (command, heading) in [
+            ("hotspots", "hotspots (non-authoritative"),
+            ("refactor", "refactor signals (non-authoritative)"),
+            ("clusters", "clusters (non-authoritative"),
+        ] {
+            let out = answer(&[command], &snapshot);
+            assert!(out.starts_with(heading), "{command}: {out}");
+            assert_eq!(last_line(&out), calls, "{command}: {out}");
+        }
+    }
+}
+
+#[test]
+fn empty_exploration_answers_end_with_the_calls_line() {
+    let (_dir, extracted) = structural_entry_calls_work();
+    let (_structural, structural) = without_symbols(&extracted);
+    let (_semantic, semantic) = without_symbols(&semantic_entry_calls_work());
+    for (snapshot, calls) in [(structural, UNAVAILABLE), (semantic, SEMANTIC)] {
+        for (command, empty) in [
+            ("hotspots", "no hotspots"),
+            ("refactor", "no refactor signals"),
+            ("clusters", "no clusters"),
+        ] {
+            let out = answer(&[command], &snapshot);
+            assert_eq!(out, format!("{empty}\n{calls}\n"), "{command}");
+        }
+    }
+}
+
+#[test]
 fn structural_context_counts_edges_by_kind_and_says_calls_are_unavailable() {
     let (_dir, snapshot) = structural_entry_calls_work();
     let out = answer(&["context", "work"], &snapshot);

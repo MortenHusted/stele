@@ -1423,22 +1423,22 @@ fn run_hotspots(
     let hot = crate::hotspots(&g, d.as_ref().map(|inputs| &inputs.diff), top);
     if hot.is_empty() {
         outputln!("no hotspots");
-        return Ok(());
+    } else {
+        outputln!("hotspots (non-authoritative, top {top}); score = coupling × (churn+1):");
+        for h in &hot {
+            outputln!(
+                "  {} {}  fan-in={} fan-out={} size={}B churn={} score={}",
+                h.kind,
+                h.node,
+                h.fan_in,
+                h.fan_out,
+                h.size_bytes,
+                h.churn,
+                h.score
+            );
+        }
     }
-    outputln!("hotspots (non-authoritative, top {top}); score = coupling × (churn+1):");
-    for h in &hot {
-        outputln!(
-            "  {} {}  fan-in={} fan-out={} size={}B churn={} score={}",
-            h.kind,
-            h.node,
-            h.fan_in,
-            h.fan_out,
-            h.size_bytes,
-            h.churn,
-            h.score
-        );
-    }
-    Ok(())
+    CallEvidence::of(&snap).end_answer(&[])
 }
 
 // One argument per command-line flag; the thresholds are the flags.
@@ -1470,13 +1470,13 @@ fn run_refactor(
     );
     if sigs.is_empty() {
         outputln!("no refactor signals");
-        return Ok(());
+    } else {
+        outputln!("refactor signals (non-authoritative):");
+        for s in &sigs {
+            outputln!("  [{:?}] {}  — {}", s.kind, s.node, s.detail);
+        }
     }
-    outputln!("refactor signals (non-authoritative):");
-    for s in &sigs {
-        outputln!("  [{:?}] {}  — {}", s.kind, s.node, s.detail);
-    }
-    Ok(())
+    CallEvidence::of(&snap).end_answer(&[])
 }
 
 fn run_clusters(
@@ -1491,21 +1491,21 @@ fn run_clusters(
     let cs = crate::clusters(&g, rounds);
     if cs.is_empty() {
         outputln!("no clusters");
-        return Ok(());
-    }
-    outputln!("clusters (non-authoritative, seeded label propagation):");
-    for c in &cs {
-        outputln!(
-            "  {} ({} members, cohesion {:.2}):",
-            c.label,
-            c.members.len(),
-            c.cohesion
-        );
-        for m in &c.members {
-            outputln!("    {m}");
+    } else {
+        outputln!("clusters (non-authoritative, seeded label propagation):");
+        for c in &cs {
+            outputln!(
+                "  {} ({} members, cohesion {:.2}):",
+                c.label,
+                c.members.len(),
+                c.cohesion
+            );
+            for m in &c.members {
+                outputln!("    {m}");
+            }
         }
     }
-    Ok(())
+    CallEvidence::of(&snap).end_answer(&[])
 }
 
 fn run_processes(
