@@ -3,27 +3,29 @@
   "repository": "https://github.com/gitleaks/gitleaks",
   "release": "v8.30.1",
   "version_output": "8.30.1",
+  "source": {
+    "url": "https://codeload.github.com/gitleaks/gitleaks/tar.gz/83d9cd684c87d95d656c1458ef04895a7f1cbd8e",
+    "sha256": "6b2638a733b85619dc80bdf28e84e4fed7e526a761ab5c148fbf67695aea2115",
+    "go_toolchain": "go1.27.5"
+  },
   "configuration": {
     "path": "toolchain/security/gitleaks.toml",
     "sha256": "27630a96d6c55755cc37620f3933d5cab94b1eb78a726a32e11212972525d76e"
   },
   "assets": {
     "darwin_arm64": {
-      "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_arm64.tar.gz",
-      "archive_sha256": "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
-      "binary_sha256": "ba52fb1bfabbcde42f032afad3d6e0b19dff8ed105229a16e7caa338bbc0e84f",
+      "archive_sha256": "37393bf9a4aaf78aaf39bbe2046b10877fb546a8db72092fd5172fb8b6c7db16",
+      "binary_sha256": "121e282af1d89181c1a88be24bee6e74ed1a81efff6f0714bca4c5bd19deb9cc",
       "license_sha256": "e3884b252b3bfc045e55be43a34d1e80da070bc6f804ac95bf4660e97d62ebc6"
     },
     "linux_arm64": {
-      "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz",
-      "archive_sha256": "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
-      "binary_sha256": "00e91bbe655bd7c47753e8cfe61cb76ea1a5d7e7702fe161ee40102b46b3823b",
+      "archive_sha256": "1463b09b0d1c4024c79efa800a03cc9c41caef281508e58f694d3373e5fc9c2d",
+      "binary_sha256": "eb0ff7358844fc2ab9cfa4f6973d792023bcb9237f35f239cc693c0086d88edb",
       "license_sha256": "e3884b252b3bfc045e55be43a34d1e80da070bc6f804ac95bf4660e97d62ebc6"
     },
     "linux_x64": {
-      "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
-      "archive_sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
-      "binary_sha256": "88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509",
+      "archive_sha256": "99290fe70520422b5f18f5a3f5e4d1f67dff4604a233ed71472a65fad83294dd",
+      "binary_sha256": "3d2150f026a0359ce149c2815028d76cacf45b55c6591229ca8ae11b1263d0a0",
       "license_sha256": "e3884b252b3bfc045e55be43a34d1e80da070bc6f804ac95bf4660e97d62ebc6"
     }
   },

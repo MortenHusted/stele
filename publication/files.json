@@ -41,6 +41,7 @@
     "benchmarks/rust/README.md",
     "benchmarks/rust/ripgrep-oracle.json",
     "benchmarks/rust/ripgrep.json",
+    "bin/build-gitleaks",
     "bin/cpp-benchmark",
     "bin/cpp-benchmark.d/score.rb",
     "bin/cpp-benchmark.d/test/score_test.rb",
@@ -665,6 +666,8 @@
     "toolchain/security/LICENSE.gitleaks",
     "toolchain/security/gitleaks-default-paths.json",
     "toolchain/security/gitleaks.json",
-    "toolchain/security/gitleaks.toml"
+    "toolchain/security/gitleaks.toml",
+    "toolchain/security/gitleaks/go.mod",
+    "toolchain/security/gitleaks/go.sum"
   ]
 }

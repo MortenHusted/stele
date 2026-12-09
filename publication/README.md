@@ -7,12 +7,19 @@ owner names and accepts them.
 
 ## Prepare the scanner
 
-`toolchain/security/gitleaks.json` pins the public Gitleaks v8.30.1 release
-archives and their executable digests for macOS arm64 and Linux x64/arm64.
-Download the asset matching the host from its exact URL. The command verifies
-the archive and binary digests before executing the scanner; it downloads nothing and runs no
-application code. The selected archive is unpacked only into the new private
-report directory, with its pinned bundled MIT notice beside the executable.
+`toolchain/security/gitleaks.json` pins Gitleaks v8.30.1 source, a patched Go
+toolchain, and reproducible archive and executable digests for macOS arm64 and
+Linux x64/arm64. The Go module lock under `toolchain/security/gitleaks/` pins the
+scanner dependencies. Build the archive for your host with Ruby, the TTY gems,
+and Go 1.21 or newer available:
+
+```sh
+bin/build-gitleaks --out /local/gitleaks.tar.gz
+```
+
+The export review verifies the supplied archive and binary digests before
+running the scanner. It extracts the archive into the new private report
+directory, with the pinned MIT notice beside the executable.
 
 The configuration extends that release's built-in rules without custom
 allowlists. Its built-in global path allowlist and per-rule allowlists still
@@ -38,7 +45,7 @@ Omitting artifact arguments is explicitly a source-only review.
 bin/export-review \
   --repo /local/curated-export \
   --deny-list /private/identifier-deny-list.txt \
-  --scanner-archive /local/gitleaks_8.30.1_darwin_arm64.tar.gz \
+  --scanner-archive /local/gitleaks.tar.gz \
   --out /private/new-export-review \
   /local/unpacked-release
 ```

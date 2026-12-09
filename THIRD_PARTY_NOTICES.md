@@ -82,12 +82,13 @@ commit (the crate records no commit), are retained the same way and bound in
 the same file. Herb's crate also carries its own copy of Prism's source, under
 that same Prism notice.
 
-## Gitleaks policy metadata
+## Gitleaks build manifests and policy metadata
 
 `toolchain/security/gitleaks-default-paths.json` records the global path
 allowlist from Gitleaks v8.30.1's default configuration. Its upstream MIT
-notice is retained as `toolchain/security/LICENSE.gitleaks`. The scanner binary
-and its bundled notice are prepared only in local review outputs.
+notice is retained as `toolchain/security/LICENSE.gitleaks`. The Go manifests
+in `toolchain/security/gitleaks/` derive from v8.30.1 with patched dependency
+versions. The scanner archive, executable, and bundled notice are built locally.
 
 ## Lemmalog
 
