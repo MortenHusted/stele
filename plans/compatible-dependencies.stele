@@ -3,7 +3,7 @@ plan compatible_dependencies {
 
   decision upgrade_compatible_rust {
     governs: [intent.answers_from_facts]
-    text: "Refresh the workspace lock and test the highest available direct dependencies that support the declared Rust 1.85 minimum. Keep the two Windows transitive releases whose shared dependency versions satisfy Clippy. Keep both native Prism implementations on 2.1.0 to avoid linking two versions of the same C symbols. Keep SHA-2 0.10.9 because the newer output type lacks the LowerHex contract used by snapshot and specification identities. Keep Tree-sitter runtime 0.25 because 0.26 changes child indexing at eleven existing parser call sites and 0.27 raises the minimum Rust version."
+    text: "Refresh the workspace lock and test the highest available direct dependencies that support the declared Rust 1.85 minimum. Keep the two Windows transitive releases whose shared dependency versions satisfy Clippy. Keep both native Prism implementations on 2.1.0 to avoid linking two versions of the same C symbols. Keep SHA-2 0.10.9 because the newer output type lacks the LowerHex contract used by snapshot and specification identities. Keep Tree-sitter runtime 0.25 because 0.26 changes child indexing at eleven existing parser call sites and 0.27 raises the minimum Rust version. Keep tree-sitter-language 0.1.7 because 0.1.8 and 0.1.9 require Rust 1.90."
     rejected: "Require every newest breaking crate in the same change. A regression would be harder to identify."
   }
   decision pin_current_phpactor {
@@ -26,7 +26,7 @@ plan compatible_dependencies {
 
   decision pin_current_ci_action {
     governs: [intent.answers_from_facts]
-    text: "Update the Ruby setup Action to the exact commit behind the current stable release."
+    text: "Update the Ruby setup Action to the exact commit behind the current stable release and use the Ruby 4.0.10 security patch in both CI jobs."
     rejected: "A floating tag would leave CI dependent on changes outside the repository."
   }
   change refresh_ruby_ci_action {
