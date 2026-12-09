@@ -552,7 +552,10 @@ impl<'a> Walker<'a> {
     }
 
     fn walk_call(&mut self, node: Node) {
-        if let Some((raw, name_start, path_root)) = self.call_name_with_pos(node) {
+        if let Some((raw, name_start, path_root)) = node
+            .child_by_field_name("function")
+            .and_then(|func| self.called_name(func))
+        {
             self.calls.push(RawCall {
                 raw_name: raw,
                 path_root,
@@ -566,18 +569,19 @@ impl<'a> Walker<'a> {
     }
 
     fn walk_macro_call(&mut self, node: Node) {
-        if let Some(macro_node) = node.child_by_field_name("macro") {
-            if let Some(macro_name) = self.text(macro_node) {
-                self.calls.push(RawCall {
-                    raw_name: strip_bang(&macro_name),
-                    path_root: None,
-                    span: ts_span(node),
-                    name_start_byte: macro_node.start_byte(),
-                    receiver: ReceiverShape::Other,
-                    scope: Vec::new(),
-                    arguments: Vec::new(),
-                });
-            }
+        if let Some((raw_name, name_start_byte, path_root)) = node
+            .child_by_field_name("macro")
+            .and_then(|name| self.called_name(name))
+        {
+            self.calls.push(RawCall {
+                raw_name,
+                path_root,
+                span: ts_span(node),
+                name_start_byte,
+                receiver: ReceiverShape::Other,
+                scope: Vec::new(),
+                arguments: Vec::new(),
+            });
         }
         // The grammar does not parse macro arguments, so the calls inside
         // `format!("{}", plural(n))` are tokens, not call expressions.
@@ -678,9 +682,9 @@ impl<'a> Walker<'a> {
     }
 
     /// Return the called identifier text plus its start byte, for LSP
-    /// `textDocument/definition` positioning.
-    fn call_name_with_pos(&self, node: Node) -> Option<(String, usize, Option<String>)> {
-        let func = node.child_by_field_name("function")?;
+    /// `textDocument/definition` positioning, from a call's function or a
+    /// macro's path.
+    fn called_name(&self, func: Node) -> Option<(String, usize, Option<String>)> {
         let func = named_callee(func).unwrap_or(func);
         let path_root = (func.kind() == "scoped_identifier")
             .then(|| self.text(func))
@@ -946,10 +950,6 @@ fn ts_span(node: Node) -> Span {
 
 fn collapse_whitespace(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn strip_bang(s: &str) -> String {
-    s.trim_end_matches('!').to_string()
 }
 
 #[cfg(test)]
