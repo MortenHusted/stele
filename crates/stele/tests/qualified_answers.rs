@@ -79,6 +79,21 @@ fn semantic_entry_calls_work() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../codemap-topology/tests/fixtures/rust.json")
 }
 
+fn without_symbols(snapshot: &Path) -> (tempfile::TempDir, PathBuf) {
+    let mut json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(snapshot).unwrap()).unwrap();
+    let nodes = json["nodes"].as_array_mut().unwrap();
+    nodes.retain(|node| node["kind"]["kind"] == "File");
+    let files = nodes.len();
+    json["edges"] = serde_json::json!([]);
+    json["report"]["node_counts"] = serde_json::json!({ "file": files });
+    json["report"]["edge_counts"] = serde_json::json!({});
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("without-symbols.json");
+    std::fs::write(&path, json.to_string()).unwrap();
+    (dir, path)
+}
+
 #[test]
 fn calls_only_queries_refuse_on_a_structural_snapshot() {
     let (_dir, snapshot) = structural_entry_calls_work();
@@ -102,6 +117,32 @@ fn calls_only_queries_refuse_on_a_structural_snapshot() {
             assert!(!out.contains(absence), "{args:?}: {out}");
         }
     }
+}
+
+#[test]
+fn processes_refuses_on_a_structural_snapshot() {
+    let (_dir, snapshot) = structural_entry_calls_work();
+    let output = code(&["processes"], &snapshot);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(output.stdout.is_empty(), "{output:?}");
+    let err = stderr(&output);
+    assert!(err.contains(REFUSAL), "{err}");
+    assert!(!err.contains("note:"), "{err}");
+}
+
+#[test]
+fn semantic_processes_end_with_the_whole_snapshot_census() {
+    let out = answer(&["processes"], &semantic_entry_calls_work());
+    assert!(
+        out.contains("entry rust:function:src/main.rs#entry (2 steps):"),
+        "{out}"
+    );
+    assert_eq!(last_line(&out), SEMANTIC, "{out}");
+
+    let (_dir, empty) = without_symbols(&semantic_entry_calls_work());
+    let out = answer(&["processes"], &empty);
+    assert!(out.starts_with("no processes detected"), "{out}");
+    assert_eq!(last_line(&out), SEMANTIC, "{out}");
 }
 
 #[test]

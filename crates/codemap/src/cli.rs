@@ -1516,28 +1516,22 @@ fn run_processes(
     language: LanguageArg,
 ) -> Result<()> {
     let snap = nav_snapshot(file, path, calls, language)?;
+    let evidence = CallEvidence::of(&snap);
+    let ks = evidence.answerable_kinds("calls")?;
     let g = crate::Graph::from_snapshot(&snap);
-    let has_calls = snap.edges.iter().any(|e| e.kind == crate::EdgeKind::Calls);
-    if !has_calls {
-        eprintln!(
-            "note: this snapshot has no canonical `calls` edges (syntax-only). \
-                  Every function is an 'entry point', so processes are noisy; \
-                  re-extract with --calls=required for meaningful entry detection."
-        );
-    }
     let procs = crate::processes(&g, max_steps);
     if procs.is_empty() {
         outputln!("no processes detected (no symbols with zero in-repo callers)");
-        return Ok(());
-    }
-    outputln!("processes (non-authoritative, traced from entry points):");
-    for p in &procs {
-        outputln!("  entry {} ({} steps):", p.entry, p.steps.len());
-        for s in &p.steps {
-            outputln!("    {s}");
+    } else {
+        outputln!("processes (non-authoritative, traced from entry points):");
+        for p in &procs {
+            outputln!("  entry {} ({} steps):", p.entry, p.steps.len());
+            for s in &p.steps {
+                outputln!("    {s}");
+            }
         }
     }
-    Ok(())
+    evidence.end_answer(&ks)
 }
 
 fn print_report(s: &crate::Snapshot) -> Result<()> {
