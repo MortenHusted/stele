@@ -1,0 +1,15 @@
+plan ruby_operator_refresh {
+  use "../intent/catalog.stele" as intent
+
+  decision verify_current_ruby_lsp {
+    governs: [intent.answers_from_facts]
+    text: "Refresh ruby-lsp and RBS together. Bind the default Class#new provider to the new RBS package path and keep its existing declaration span and bytes."
+    rejected: "Trust the resolver's name or continue checking the old version path after upgrading the exact bundle."
+  }
+  change refresh_ruby_bundle {
+    serves: [intent.answers_from_facts]
+    follows: [verify_current_ruby_lsp]
+    touches: ["toolchain/ruby/Gemfile", "toolchain/ruby/Gemfile.lock", "crates/codemap/src/ruby_lsp.rs", "benchmarks/ruby/fizzy.json", "benchmarks/ruby/mastodon.json"]
+    text: "Both public Ruby corpora pass the existing selected-call labels and determinism checks, and the synthetic fixture preserves all eight verified calls."
+  }
+}

@@ -90,7 +90,7 @@ fn absolute_declarations_keep_global_identity_and_lexical_lookup() {
 
 #[test]
 #[ignore = "requires the pinned Ruby-LSP operator bundle"]
-fn ruby_lsp_0_26_10_omits_implicit_calls_in_nested_absolute_bodies() {
+fn ruby_lsp_0_26_11_omits_implicit_calls_in_nested_absolute_bodies() {
     let snapshot = snapshot(true);
     let expected: Value =
         serde_json::from_str(include_str!("fixtures/ruby_absolute/expected.json")).unwrap();
@@ -101,10 +101,10 @@ fn ruby_lsp_0_26_10_omits_implicit_calls_in_nested_absolute_bodies() {
         .map(|edge| [symbol(&snapshot, &edge.from), symbol(&snapshot, &edge.to)])
         .collect();
     calls.sort();
-    // Provider evidence, not the source oracle: 0.26.10 constructs the
+    // Provider evidence, not the source oracle: 0.26.11 constructs the
     // implicit self type as Outer::::Top. Keep all seven truth labels in
     // expected.json; the production admission unit test checks those answers.
-    assert_eq!(snapshot.identity.tools.ruby_lsp.as_deref(), Some("0.26.10"));
+    assert_eq!(snapshot.identity.tools.ruby_lsp.as_deref(), Some("0.26.11"));
     let expected_calls: Vec<[String; 2]> =
         serde_json::from_value(expected["calls"].clone()).unwrap();
     let answered: Vec<_> = expected_calls

@@ -885,7 +885,7 @@ fn receiver_class_id(
     }
 }
 
-/// Default Class#new in the pinned public RBS 4.1.2 source. The provider
+/// Default Class#new in the pinned public RBS 4.2.0 source. The provider
 /// declaration is required in addition to a unique destination and source
 /// heritage checks; a resolver's name-only suggestion cannot establish it.
 fn default_new_provider(result: &DefinitionResult) -> bool {
@@ -897,7 +897,7 @@ fn default_new_provider(result: &DefinitionResult) -> bool {
     }
     let location = &locations[0];
     let path = PathBuf::from(crate::lsp::path_from_uri(&location.uri));
-    if !path.ends_with("rbs-4.1.2/core/class.rbs")
+    if !path.ends_with("rbs-4.2.0/core/class.rbs")
         || location.start_line != 164
         || location.end_line != 164
         || location.start_character != 2
@@ -1099,7 +1099,7 @@ mod tests {
             wrong_range
         ])));
         let bytes = std::fs::read(crate::lsp::path_from_uri(&location.uri)).unwrap();
-        let directory = root.path().join("rbs-4.1.2/core");
+        let directory = root.path().join("rbs-4.2.0/core");
         std::fs::create_dir_all(&directory).unwrap();
         let wrong_file = directory.join("module.rbs");
         std::fs::write(&wrong_file, &bytes).unwrap();

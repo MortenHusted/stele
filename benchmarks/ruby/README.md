@@ -54,7 +54,7 @@ BUNDLE_GEMFILE=/local/ruby-operator/Gemfile bundle _4.0.18_ config set --local p
 BUNDLE_GEMFILE=/local/ruby-operator/Gemfile BUNDLE_FROZEN=true bundle _4.0.18_ install
 ```
 
-The lock pins ruby-lsp 0.26.10, RBS 4.1.2 and their dependencies and checksums.
+The lock pins ruby-lsp 0.26.11, RBS 4.2.0 and their dependencies and checksums.
 The runtime switches to the lockfile's Bundler version; that version must be
 installed even when the default Bundler is newer. Preparation is not semantic
 evidence. With a clean checkout at the public pin,
@@ -115,7 +115,7 @@ while preserving the enclosing lexical nesting. Methods and nested definitions
 use that semantic owner; superclass and mixin references still use Ruby's
 lexical lookup. Regenerate older Ruby snapshots containing absolute declarations.
 
-Ruby-LSP 0.26.10 has a separate coverage limit: implicit-self calls inside an
+Ruby-LSP 0.26.11 has a separate coverage limit: implicit-self calls inside an
 absolute-path class or module nested in another namespace are `Unmapped`.
 Its `lib/ruby_lsp/node_context.rb:33–34,60–63` joins raw nesting entries into
 `Outer::::Top`; `lib/ruby_lsp/type_inferrer.rb:137` uses that invalid self type.
@@ -130,7 +130,7 @@ implicit call sites.
 Extractor 0.5.6 admits a direct `Widget.new(...).perform` only when Ruby-LSP
 supplies a unique in-repository instance-method target within the class's
 verified instance ancestry, and the inner `new` separately resolves to the
-default `Class#new` declaration. That provider is pinned to public RBS 4.1.2
+default `Class#new` declaration. That provider is pinned to public RBS 4.2.0
 `core/class.rbs`, SHA-256
 `36c7659b5c6a936881a49ca4d1aade1c47198bf93ac33ded7118fb45e6e80ef6`,
 at its exact declaration range. Custom/inherited/extended constructors,
