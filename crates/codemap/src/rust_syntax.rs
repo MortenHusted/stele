@@ -587,7 +587,7 @@ impl<'a> Walker<'a> {
         // `format!("{}", plural(n))` are tokens, not call expressions.
         for i in 0..node.child_count() {
             if let Some(tree) = node.child(i).filter(|child| child.kind() == "token_tree") {
-                self.walk_token_tree(tree);
+                self.walk_group(tree);
             }
         }
     }
@@ -602,7 +602,7 @@ impl<'a> Walker<'a> {
             .collect();
         for (i, token) in tokens.iter().enumerate() {
             if token.kind() == "token_tree" {
-                self.walk_token_tree(*token);
+                self.walk_group(*token);
                 continue;
             }
             if token.kind() != "identifier" {
@@ -643,6 +643,21 @@ impl<'a> Walker<'a> {
                 scope: Vec::new(),
                 arguments: Vec::new(),
             });
+        }
+    }
+
+    /// Walk a token group unless it is the argument of `cfg!`, a
+    /// configuration predicate whose `all(..)`, `any(..)` and `not(..)` are
+    /// not calls.
+    fn walk_group(&mut self, group: Node) {
+        let cfg_predicate = group
+            .prev_sibling()
+            .filter(|bang| bang.kind() == "!")
+            .and_then(|bang| bang.prev_sibling())
+            .and_then(|name| self.called_name(name))
+            .is_some_and(|(name, ..)| name == "cfg");
+        if !cfg_predicate {
+            self.walk_token_tree(group);
         }
     }
 
