@@ -358,7 +358,7 @@ fn validate_ready(
 ) -> Result<()> {
     ensure!(
         report.version == [3, 14, 11]
-            && report.compiler == "2.3.1"
+            && report.compiler == "2.4.1"
             && ["mypyc.codegen.emitmodule", "librt.base64", "librt.internal"]
                 .iter()
                 .all(|name| report.origins.contains_key(*name)),
@@ -391,7 +391,7 @@ mod tests {
         let helpers = BTreeMap::from([("native_binding.py", "1".repeat(64))]);
         let mut report = Ready {
             version: [3, 14, 11],
-            compiler: "2.3.1".to_owned(),
+            compiler: "2.4.1".to_owned(),
             origins: ["mypyc.codegen.emitmodule", "librt.base64", "librt.internal"]
                 .into_iter()
                 .map(|name| (name.to_owned(), Some("{compiler}/module.so".to_owned())))
@@ -407,7 +407,7 @@ mod tests {
         report.version[2] = 7;
         report.compiler = "2.3.0".to_owned();
         assert!(validate_ready(&report, &inputs, &helpers).is_err());
-        report.compiler = "2.3.1".to_owned();
+        report.compiler = "2.4.1".to_owned();
         report.origins.insert(
             "outside".to_owned(),
             Some("/application/plugin.py".to_owned()),

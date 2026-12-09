@@ -60,11 +60,12 @@ for name, pin in config["helpers"].items():
         raise ValueError("owned helper content mismatch")
 sys.path.insert(0, str(Path(__file__).parent))
 import native_binding
+import mypy.fastparse
 from mypyc.codegen.emitmodule import parse_and_typecheck, compile_modules_to_ir
 from mypyc.irbuild.visitor import IRBuilderVisitor
 from mypyc.irbuild.ll_builder import LowLevelIRBuilder
 from mypy.version import __version__
-if __version__ != "2.3.1":
+if __version__ != "2.4.1":
     raise ValueError("exact compiler version required")
 origins = {}
 for name, module in sorted(sys.modules.items()):

@@ -56,7 +56,7 @@ invalid syntax still fails. The warning policy and helper content are bound into
 parser identity, and query imports, execution and filesystem access stay refused.
 
 `python_native::NativeSession` owns interpreter/runtime attestation, the closed
-mypy/mypyc 2.3.1 compiler bundle, and guarded compiler input reads. It supplies
+mypy/mypyc 2.4.1 compiler bundle, and guarded compiler input reads. It supplies
 source bytes through the captured filesystem, with application plugins and
 site-package discovery disabled. Application modules are never imported or
 executed. `native_bootstrap.py` is the owned entrypoint. Transport evidence

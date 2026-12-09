@@ -174,11 +174,11 @@ impl NativeProfile {
             .collect();
         Ok(Self {
             contract: "python-native-profile/1",
-            execution_profile: "mypyc-native/single-unit/2.3.1",
+            execution_profile: "mypyc-native/single-unit/2.4.1",
             extractor_version: env!("CARGO_PKG_VERSION"),
             platform: "darwin-arm64",
             python_version: [3, 14, 11],
-            compiler_version: "2.3.1",
+            compiler_version: "2.4.1",
             operator_fingerprint: operator_fingerprint.to_owned(),
             runtime_fingerprint: runtime_fingerprint.to_owned(),
             helper_pins,

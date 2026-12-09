@@ -503,7 +503,7 @@ mod source_tests {
         ))
         .unwrap();
         let mut tools = ToolVersions::syntax_python();
-        tools.mypyc = Some("2.3.1".to_owned());
+        tools.mypyc = Some("2.4.1".to_owned());
         let identity = SnapshotIdentity::build(
             Language::Python,
             crate::schema::RepoIdentity {
@@ -533,6 +533,16 @@ mod source_tests {
         let (snapshot, labels) = declaration_projection();
         let mut historical = snapshot.clone();
         historical.identity.tools.python = Some("3.14.7".to_owned());
+        historical.identity.tools.mypyc = Some("2.3.1".to_owned());
+        historical
+            .identity
+            .python
+            .as_mut()
+            .unwrap()
+            .native
+            .as_mut()
+            .unwrap()
+            .policy = "mypyc-native/single-unit/2.3.1".to_owned();
         historical.identity.snapshot_id = historical.identity.compute_snapshot_id();
         crate::validate(&historical).unwrap();
         let path = labels["declarations"][0].as_str().unwrap();

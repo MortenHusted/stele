@@ -778,7 +778,8 @@ pub const CPP_SEMANTIC_POLICY: &str = "clangd-isolated/cpp/1";
 pub const JS_TS_SEMANTIC_POLICY: &str = "typescript-bindings/js-ts/1";
 
 pub const PYTHON_PARSER_POLICY: &str = "python-parser-profile/1";
-pub const PYTHON_NATIVE_POLICY: &str = "mypyc-native/single-unit/2.3.1";
+pub const PYTHON_NATIVE_POLICY: &str = "mypyc-native/single-unit/2.4.1";
+const PREVIOUS_PYTHON_NATIVE_POLICY: &str = "mypyc-native/single-unit/2.3.1";
 
 /// Content identities, without physical operator paths. The producer must
 /// attest execution and validate original-source evidence before attaching them.
@@ -814,9 +815,27 @@ pub struct PythonNativeInputs {
 impl PythonNativeInputs {
     #[must_use]
     pub fn is_valid(&self) -> bool {
-        self.policy == PYTHON_NATIVE_POLICY
-            && valid_sha256(&self.profile_sha256)
+        matches!(
+            self.policy.as_str(),
+            PYTHON_NATIVE_POLICY | PREVIOUS_PYTHON_NATIVE_POLICY
+        ) && valid_sha256(&self.profile_sha256)
             && valid_sha256(&self.evidence_sha256)
+    }
+
+    pub(crate) fn matches_tools(&self, tools: &ToolVersions) -> bool {
+        matches!(
+            (
+                self.policy.as_str(),
+                tools.python.as_deref(),
+                tools.mypyc.as_deref()
+            ),
+            (PYTHON_NATIVE_POLICY, Some("3.14.11"), Some("2.4.1"))
+                | (
+                    PREVIOUS_PYTHON_NATIVE_POLICY,
+                    Some("3.14.7" | "3.14.11"),
+                    Some("2.3.1")
+                )
+        )
     }
 }
 
@@ -1605,9 +1624,10 @@ impl SnapshotIdentity {
                 .is_some_and(CppSemanticInputs::is_valid),
             Language::Python => self.python.as_ref().is_some_and(|inputs| {
                 inputs.is_valid()
-                    && inputs.native.is_some()
-                    && self.tools.has_python_snapshot_parser()
-                    && self.tools.mypyc.as_deref() == Some("2.3.1")
+                    && inputs
+                        .native
+                        .as_ref()
+                        .is_some_and(|native| native.matches_tools(&self.tools))
             }),
         }
     }

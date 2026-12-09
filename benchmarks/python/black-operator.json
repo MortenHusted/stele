@@ -1,8 +1,8 @@
 {
   "compiler": {
-    "commit": "d642c4478e9e3acbe9233edbe17ffc569a1a778c",
+    "commit": "ad02a35e623d105ab7340f75558716bc09f8242e",
     "repository": "https://github.com/python/mypy.git",
-    "version": "2.3.1"
+    "version": "2.4.1"
   },
   "contract": "stele-black-operator-preparation/v1",
   "host_tools": {
@@ -45,19 +45,19 @@
   },
   "wheels": [
     {
-      "name": "ast_serialize-0.11.2-cp39-abi3-macosx_11_0_arm64.whl",
-      "sha256": "1844ed9a487fb3de7325c52ddb33f2918b66b65cd54d3f8d83d23785ffe99fa4",
-      "url": "https://files.pythonhosted.org/packages/9a/7e/8f2ab68bddbe58a66fbbaad87beeae3e7d7edddb17263d1fc423936cf34d/ast_serialize-0.11.2-cp39-abi3-macosx_11_0_arm64.whl"
+      "name": "ast_serialize-0.13.1-cp39-abi3-macosx_11_0_arm64.whl",
+      "sha256": "1b158f1c9e3a0d386913924c57995d6df78224868a4d0f215bdd41587c97b34a",
+      "url": "https://files.pythonhosted.org/packages/60/c2/98370845a7f35cb8a25782e78284b48e01bf3128339881d48d613f304f8f/ast_serialize-0.13.1-cp39-abi3-macosx_11_0_arm64.whl"
     },
     {
-      "name": "librt-0.16.0-cp314-cp314-macosx_11_0_arm64.whl",
-      "sha256": "1bc17e54e5305f8d40b7ca203671ff5a9e59c1d0f8ea0f625dcca53a3984de11",
-      "url": "https://files.pythonhosted.org/packages/8f/26/8a90d2a8f2b2e471bb486b7aec117b8ae622715ed6c39853aec48ea20073/librt-0.16.0-cp314-cp314-macosx_11_0_arm64.whl"
+      "name": "librt-0.17.0-cp314-cp314-macosx_11_0_arm64.whl",
+      "sha256": "810c55c2248af580c248114e3a8529677bb27fed541fdebbdad4e37339915f08",
+      "url": "https://files.pythonhosted.org/packages/1c/9b/95bf85408ac30f33f27d00ed15ef45b095fab11965cbb339e7eaaa5284ad/librt-0.17.0-cp314-cp314-macosx_11_0_arm64.whl"
     },
     {
-      "name": "mypy_extensions-1.1.0-py3-none-any.whl",
-      "sha256": "1be4cccdb0f2482337c4743e60421de3a356cd97508abadd57d47403e94f5505",
-      "url": "https://files.pythonhosted.org/packages/79/7b/2c79738432f5c924bef5071f933bcc9efd0473bac3b4aa584a6f7c1c8df8/mypy_extensions-1.1.0-py3-none-any.whl"
+      "name": "mypy_extensions-1.2.0-py3-none-any.whl",
+      "sha256": "993e7a20aa5671eb41a7132cf555af30062da99729601601b9a8382b11cae768",
+      "url": "https://files.pythonhosted.org/packages/b5/99/7b1adac7e97ce7bbda34792dc6e9b2f5cc5cffd1875883f78a818b2a2687/mypy_extensions-1.2.0-py3-none-any.whl"
     },
     {
       "name": "pathspec-1.1.1-py3-none-any.whl",

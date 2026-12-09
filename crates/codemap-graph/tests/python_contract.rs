@@ -149,7 +149,7 @@ fn corrupt_python_profiles_metadata_and_parentage_fail_closed() {
                     .parser_profile_sha256 = "missing".into();
             }
             2 => invalid.identity.tools.python = Some("3.14.6".into()),
-            3 => invalid.identity.tools.mypyc = Some("2.3.1".into()),
+            3 => invalid.identity.tools.mypyc = Some("2.4.1".into()),
             4 => invalid.nodes[1].python = None,
             5 => invalid.nodes[1].python.as_mut().unwrap().ordinal = 1,
             6 => invalid.nodes[1].python.as_mut().unwrap().ambiguous = true,
@@ -171,7 +171,7 @@ fn native_identity_requires_complete_profile_evidence_and_tool_pins() {
         policy: PYTHON_NATIVE_POLICY.into(),
     });
     assert!(!inputs.is_semantic());
-    inputs.tools.mypyc = Some("2.3.1".into());
+    inputs.tools.mypyc = Some("2.4.1".into());
     assert!(inputs.is_semantic());
     inputs
         .python
@@ -188,7 +188,7 @@ fn native_identity_requires_complete_profile_evidence_and_tool_pins() {
 #[test]
 fn native_calls_require_exact_resolved_census_even_with_consistent_counts() {
     let mut original = snapshot();
-    original.identity.tools.mypyc = Some("2.3.1".into());
+    original.identity.tools.mypyc = Some("2.4.1".into());
     original.identity.python.as_mut().unwrap().native = Some(PythonNativeInputs {
         profile_sha256: sha256_hex(b"native profile"),
         evidence_sha256: sha256_hex(b"evidence"),

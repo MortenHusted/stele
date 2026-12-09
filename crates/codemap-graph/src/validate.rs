@@ -1681,13 +1681,10 @@ fn validate_tool_identity(snapshot: &Snapshot, errors: &mut Vec<String>) {
             if !inputs.is_some_and(crate::schema::PythonInputs::is_valid) {
                 errors.push("Python snapshot requires complete parser input identity".into());
             }
-            let native = inputs.is_some_and(|inputs| inputs.native.is_some());
-            if native != tools.mypyc.is_some()
-                || tools
-                    .mypyc
-                    .as_deref()
-                    .is_some_and(|version| version != "2.3.1")
-            {
+            if match inputs.and_then(|inputs| inputs.native.as_ref()) {
+                Some(native) => !native.matches_tools(tools),
+                None => tools.mypyc.is_some(),
+            } {
                 errors.push("Python native tool and input identities disagree".into());
             }
         }

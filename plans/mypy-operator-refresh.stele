@@ -1,0 +1,15 @@
+plan mypy_operator_refresh {
+  use "../intent/catalog.stele" as intent
+
+  decision preserve_native_compiler_contract {
+    governs: [intent.answers_from_facts]
+    text: "Test mypy 2.4.1 and the latest compatible authenticated wheel pins against the unchanged native call labels. Load its pinned fast parser during verified compiler startup before accepting a query. Preserve validation for existing compiler snapshots."
+    rejected: "Update the operator on a version check alone because the call admission depends on actual emitted IR."
+  }
+  change verify_current_mypy {
+    follows: [preserve_native_compiler_contract]
+    serves: [intent.answers_from_facts]
+    touches: ["benchmarks/python/black-operator.json", "toolchain/python/native_bootstrap.py", "crates/codemap/src/python_profile.rs"]
+    text: "The new compiler and wheel set pass guarded extraction and the frozen Black oracle at the patched interpreter version."
+  }
+}

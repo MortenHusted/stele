@@ -719,7 +719,7 @@ fn guarded_native_queries(workload: Option<serde_json::Value>) -> Option<serde_j
         assert!(ready_bytes.len() <= 1024 * 1024);
         let report: serde_json::Value = serde_json::from_slice(&ready_bytes).unwrap();
         assert_eq!(report["version"], serde_json::json!([3, 14, 11]));
-        assert_eq!(report["compiler"], "2.3.1");
+        assert_eq!(report["compiler"], "2.4.1");
         let origins = report["origins"].as_object().unwrap();
         assert!(origins.contains_key("mypyc.codegen.emitmodule"));
         assert!(origins.contains_key("librt.base64") && origins.contains_key("librt.internal"));

@@ -19,7 +19,7 @@ required by the existing benchmark bridge.
 
 ## Closed operator preparation
 
-`black-operator.json` pins the public CPython 3.14.11 archive, mypy 2.3.1 Git
+`black-operator.json` pins the public CPython 3.14.11 archive, mypy 2.4.1 Git
 commit and five dependency wheels for macOS arm64. Download the archive and
 wheels from its recorded URLs into local input directories. Check out the
 declared mypy commit with origin `https://github.com/python/mypy.git`.
