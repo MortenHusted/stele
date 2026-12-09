@@ -39,10 +39,10 @@ stele code search <name> --file /tmp/stele-onboard.json    # each hit ends with 
 stele code clusters --file /tmp/stele-onboard.json
 ```
 
-`stele code processes` traces from entry points, so it means something
-only on a snapshot with verified calls, extracted with `--calls=required`
-(which needs the language's resolver). On the default syntax-only
-snapshot every function is an entry point; skip it there.
+`stele code processes` traces from entry points along calls, so it needs
+a snapshot with verified calls, extracted with `--calls=required` (which
+needs the language's resolver); on the default syntax-only snapshot it
+exits 1.
 
 Read the README, the command-line help, the public API and the tests.
 From them, list:

@@ -181,9 +181,12 @@ impl Hotspot {
 /// A hub is verified call fan-in at or above `hub_threshold`; fan-in over
 /// `inherits`, `implements`, and `extends` is a [`SignalKind::Base`]
 /// instead. When the snapshot carries measures, a callable is a god
-/// symbol on `cc > god_cc` or call fan-out at or above `hub_threshold`;
+/// symbol on `cc > god_cc` or call fan-out at or above `hub_threshold`,
+/// and its detail names that call fan-out only from a semantic snapshot;
 /// without measures the span rule (`god_size_bytes`) and fan-out over
-/// every edge kind stand.
+/// every edge kind stand. An orphan, a function or method without a
+/// resolved caller, comes only from a semantic snapshot, since a
+/// structural one holds no calls to count.
 #[allow(clippy::too_many_lines)] // one pass classifies every signal kind
 pub fn refactor_signals(
     graph: &Graph,
@@ -211,6 +214,7 @@ pub fn refactor_signals(
         .iter()
         .map(|measure| (measure.node_id.as_str(), measure))
         .collect();
+    let resolved_calls = graph.snapshot().identity.is_semantic();
     let m = metrics(graph);
     for (id, mt) in &m {
         let Some(n) = graph.node(id) else {
@@ -244,13 +248,18 @@ pub fn refactor_signals(
         match measures.get(id.as_str()) {
             Some(measure) => {
                 if measure.cc > god_cc || mt.calls_out >= hub_threshold {
+                    let detail = if resolved_calls {
+                        format!(
+                            "cc {}  sloc {}  call fan-out {}",
+                            measure.cc, measure.sloc, mt.calls_out
+                        )
+                    } else {
+                        format!("cc {}  sloc {}", measure.cc, measure.sloc)
+                    };
                     signals.push(RefactorSignal {
                         kind: SignalKind::GodSymbol,
                         node: id.clone(),
-                        detail: format!(
-                            "cc {}  sloc {}  call fan-out {}",
-                            measure.cc, measure.sloc, mt.calls_out
-                        ),
+                        detail,
                     });
                 }
             }
@@ -264,15 +273,11 @@ pub fn refactor_signals(
                 }
             }
         }
-        // Orphans: defined, never called in-repo, and not an entry/file/module.
-        if mt.calls_in == 0
-            && matches!(n.kind, NodeKind::Function | NodeKind::Method)
-            && !is_likely_entry(&n.name)
-        {
+        if resolved_calls && uncalled_callable(n, mt) {
             signals.push(RefactorSignal {
                 kind: SignalKind::Orphan,
                 node: id.clone(),
-                detail: "no in-repo callers (uncalled definition)".into(),
+                detail: "no resolved in-repo callers".into(),
             });
         }
     }
@@ -343,6 +348,13 @@ pub fn refactor_signals(
             .then(a.node.cmp(&b.node))
     });
     signals
+}
+
+/// A function or method, not a likely entry point, with no calls edge in.
+fn uncalled_callable(node: &Node, metrics: &NodeMetrics) -> bool {
+    metrics.calls_in == 0
+        && matches!(node.kind, NodeKind::Function | NodeKind::Method)
+        && !is_likely_entry(&node.name)
 }
 
 /// Heuristic: is `name` likely an external entry point (so "uncalled" is
@@ -536,23 +548,25 @@ mod tests {
         Report, Snapshot, SnapshotIdentity, Span, ToolVersions,
     };
 
-    fn snap(nodes: Vec<Node>, edges: Vec<Edge>) -> Snapshot {
+    fn identity(tools: ToolVersions) -> SnapshotIdentity {
         let repo = RepoIdentity {
             id: "r".into(),
             origin: None,
             is_canonical: false,
         };
-        let identity = SnapshotIdentity::build(
-            Language::Rust,
-            repo,
-            "c".into(),
-            "t".into(),
-            ToolVersions::syntax(),
-            false,
-        );
+        SnapshotIdentity::build(Language::Rust, repo, "c".into(), "t".into(), tools, false)
+    }
+
+    fn snap(nodes: Vec<Node>, edges: Vec<Edge>) -> Snapshot {
         Snapshot {
             php: None,
-            identity,
+            identity: identity(ToolVersions::semantic(
+                "rust-analyzer test".into(),
+                "rustc test".into(),
+                "cargo test".into(),
+                "test-target".into(),
+                None,
+            )),
             files: vec![FileRecord {
                 rel_path: "a.rs".into(),
                 sha256: "h".into(),
@@ -666,6 +680,43 @@ mod tests {
     }
 
     #[test]
+    fn orphans_come_only_from_a_semantic_snapshot() {
+        let mut s = snap(
+            vec![
+                node("a", "a", NodeKind::File, 0, 100),
+                node("large", "large", NodeKind::Function, 0, 200),
+                node("small", "small", NodeKind::Function, 300, 310),
+            ],
+            vec![],
+        );
+        let signals = |s: &Snapshot| -> Vec<(SignalKind, String, String)> {
+            refactor_signals(&Graph::from_snapshot(s), None, None, 8, 100, 10)
+                .into_iter()
+                .map(|sig| (sig.kind, sig.node, sig.detail))
+                .collect()
+        };
+        let resolved = "no resolved in-repo callers".to_string();
+        let semantic = signals(&s);
+        assert!(
+            semantic.contains(&(SignalKind::Orphan, "large".into(), resolved.clone())),
+            "{semantic:?}"
+        );
+        assert!(
+            semantic.contains(&(SignalKind::Orphan, "small".into(), resolved)),
+            "{semantic:?}"
+        );
+
+        s.identity = identity(ToolVersions::syntax());
+        let structural = signals(&s);
+        let kinds: Vec<SignalKind> = structural.iter().map(|sig| sig.0).collect();
+        assert_eq!(
+            kinds,
+            [SignalKind::GodSymbol],
+            "a structural snapshot holds no calls, so no caller count: {structural:?}"
+        );
+    }
+
+    #[test]
     fn a_measured_callable_is_a_god_symbol_by_complexity_not_bytes() {
         let mut s = snap(
             vec![
@@ -697,31 +748,29 @@ mod tests {
             chain: None,
             ivars: None,
         });
-        let g = Graph::from_snapshot(&s);
-        let gods: Vec<RefactorSignal> = refactor_signals(&g, None, None, 8, 100, 10)
-            .into_iter()
-            .filter(|sig| sig.kind == SignalKind::GodSymbol)
-            .collect();
-        let names: Vec<&str> = gods.iter().map(|sig| sig.node.as_str()).collect();
+        let gods = |s: &Snapshot| -> Vec<(String, String)> {
+            refactor_signals(&Graph::from_snapshot(s), None, None, 8, 100, 10)
+                .into_iter()
+                .filter(|sig| sig.kind == SignalKind::GodSymbol)
+                .map(|sig| (sig.node, sig.detail))
+                .collect()
+        };
         assert_eq!(
-            names,
-            ["knotty"],
+            gods(&s),
+            [("knotty".into(), "cc 12  sloc 30  call fan-out 0".into())],
             "plain spans 200 bytes over a 100-byte rule but is measured at cc 2, so bytes do not decide"
         );
-        assert!(
-            gods[0].detail.starts_with("cc 12  sloc 30"),
-            "{}",
-            gods[0].detail
+
+        s.identity = identity(ToolVersions::syntax());
+        assert_eq!(
+            gods(&s),
+            [("knotty".into(), "cc 12  sloc 30".into())],
+            "a structural snapshot holds no calls, so its detail names no call fan-out"
         );
 
         // Without measures the byte rule stands for both.
         s.measures.clear();
-        let g = Graph::from_snapshot(&s);
-        let gods = refactor_signals(&g, None, None, 8, 100, 10)
-            .into_iter()
-            .filter(|sig| sig.kind == SignalKind::GodSymbol)
-            .count();
-        assert_eq!(gods, 2);
+        assert_eq!(gods(&s).len(), 2);
     }
 
     #[test]

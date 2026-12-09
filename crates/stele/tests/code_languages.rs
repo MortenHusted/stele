@@ -96,7 +96,6 @@ fn ruby_path_navigation_selects_ruby() {
         vec!["cycles", "--kinds", "contains"],
         vec!["refactor", "--diff-base", "HEAD~1", "--diff-head", "HEAD"],
         vec!["clusters"],
-        vec!["processes"],
     ] {
         let mut args = args;
         args.extend(["--language", "ruby"]);

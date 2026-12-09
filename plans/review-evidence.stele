@@ -11,8 +11,33 @@ plan review_evidence {
       "rust:crates/codemap/src/cli.rs#run_impact",
       "rust:crates/codemap/src/cli.rs#run_trace",
       "rust:crates/codemap/src/cli.rs#run_cycles",
+      "rust:crates/codemap/src/cli.rs#run_processes",
+      "rust:crates/codemap/src/cli.rs#run_hotspots",
+      "rust:crates/codemap/src/cli.rs#run_refactor",
+      "rust:crates/codemap/src/cli.rs#run_clusters",
     ]
-    text: "stele code context, impact, trace and cycles never report an absence of calls the snapshot could not see. Asked about calls alone on a structural snapshot, they refuse and say calls are unavailable. Asked about calls among other kinds, they end the answer with whether the snapshot is structural or semantic, its call-site counts, and its parse errors when there are any. An empty answer is no path in the observed graph, and context counts its edges by kind."
+    text: "stele code context, impact, trace, cycles, processes, hotspots, refactor and clusters never report an absence of calls the snapshot could not see. Asked about calls alone on a structural snapshot, as processes always is, they refuse and say calls are unavailable. Otherwise they end the answer, empty or not, with whether the snapshot is structural or semantic, its call-site counts, and its parse errors when there are any. An empty impact, trace or cycles answer is no path in the observed graph, and context counts its edges by kind."
+  }
+
+  definition answers_list_unresolved_sites {
+    refines: intent.fails_closed
+    realized_by: [
+      "rust:crates/codemap/src/cli.rs#run_context",
+      "rust:crates/codemap/src/cli.rs#run_impact",
+      "rust:crates/codemap/src/cli.rs#run_trace",
+    ]
+    text: "stele code context lists the call sites inside the symbol's own body that the snapshot did not resolve to an in-repository definition, with path, line, column, the name as written and the category. stele code impact and trace give each symbol in the answer its count of such sites and end with the total. Calls into external code and the standard library stay in the call-site counts on the calls line and are neither listed nor counted here. The list and the counts say they hold only the call sites the parser saw."
+  }
+
+  definition answers_as_json {
+    refines: intent.fails_closed
+    realized_by: [
+      "rust:crates/codemap/src/cli.rs#run_context",
+      "rust:crates/codemap/src/cli.rs#run_impact",
+      "rust:crates/codemap/src/cli.rs#run_trace",
+      "rust:crates/codemap/src/cli.rs#run_cycles",
+    ]
+    text: "With --json, stele code context, impact, trace and cycles print one JSON object holding the answer, the snapshot's call evidence and the unresolved call sites, so a program reading the JSON gets the same qualification as a reader of the text. A refusal stays an exit 1 with the message on stderr and nothing on stdout."
   }
 
   decision refuse_calls_only_qualify_mixed {
@@ -52,5 +77,140 @@ plan review_evidence {
       "crates/stele/tests/qualified_answers.rs",
     ]
     text: "Refuse calls-only queries on a structural snapshot, end mixed answers with the call-evidence line, word an empty impact or trace as no path in the observed graph, count context edges by kind, ask the Ruby navigation test for cycles over contains, and tell agents to pass the line on. Tests in crates/stele/tests/qualified_answers.rs hold each acceptance criterion."
+  }
+
+  decision processes_is_calls_only {
+    governs: [queries_qualify_absence]
+    text: "stele code processes follows calls edges only, so it refuses on a structural snapshot like any calls-only query. hotspots, refactor and clusters read other edge kinds too, so they answer and end with the call-evidence line, also when the answer is empty."
+    rejected: "Keeping the stderr note and the answer for processes: every function is listed as an entry point with no steps, and a reader that drops stderr takes the list for the program's entry points. Refusing hotspots, refactor and clusters on a structural snapshot: their containment, import and size signals are facts there and would be lost."
+  }
+
+  decision orphans_need_resolved_calls {
+    governs: [queries_qualify_absence]
+    text: "refactor emits an Orphan signal only from a semantic snapshot, and words it as no resolved in-repo callers. A GodSymbol line names its call fan-out only from a semantic snapshot. Its cycle and hub signals already come only from calls edges, which a structural snapshot does not hold."
+    rejected: "Keeping Orphan signals on a structural snapshot behind the calls line: each line states that a symbol has no in-repo callers, an absence the snapshot could not see; on a structural snapshot of Stele at 02b7b76 they were 3,911 of 4,386 signals. Printing call fan-out 0 on a structural GodSymbol line: the same per-line absence. Filtering them in the CLI: refactor_signals would still derive them for any other reader."
+  }
+
+  change qualify_exploration_answers {
+    after: [qualify_query_answers]
+    follows: [processes_is_calls_only, orphans_need_resolved_calls, counts_without_a_ratio, one_call_evidence_value]
+    serves: [queries_qualify_absence]
+    touches: [
+      "rust:crates/codemap/src/cli.rs#run_processes",
+      "rust:crates/codemap/src/cli.rs#run_hotspots",
+      "rust:crates/codemap/src/cli.rs#run_refactor",
+      "rust:crates/codemap/src/cli.rs#run_clusters",
+      "rust:crates/codemap-graph/src/analysis.rs#refactor_signals",
+      "crates/stele/tests/qualified_answers.rs",
+      "crates/stele/tests/code_languages.rs",
+      "crates/stele/tests/code_broken_pipe.rs",
+      "plugins/stele/skills/stele/references/code.md",
+      "plugins/stele/skills/stele-onboard/SKILL.md",
+      "README.md",
+    ]
+    creates: [
+      "rust:crates/codemap-graph/src/analysis.rs#uncalled_callable",
+    ]
+    text: "Refuse processes on a structural snapshot and drop its stderr note, say in its help that it needs a snapshot extracted with --calls required, derive refactor's Orphan signals and GodSymbol call fan-out only from a semantic snapshot, end hotspots, refactor and clusters with the call-evidence line including their empty answers, and say in the README and the code reference that a calls-only query needs a semantic snapshot. The Ruby navigation test stops asking a structural snapshot for processes, and the closed-stdout test runs clusters in its place. Tests in crates/stele/tests/qualified_answers.rs hold each acceptance criterion."
+  }
+
+  change promote_qualified_answers {
+    after: [qualify_exploration_answers]
+    serves: [queries_qualify_absence]
+    touches: [
+      "intent/facts.stele",
+      "intent/approvals.stele",
+      "plans/review-evidence.stele",
+    ]
+    text: "Move queries_qualify_absence from this plan into intent/facts.stele under fails_closed, record the owner's approval of the statement with --by MortenHusted, and refer to it from this plan as intent.queries_qualify_absence."
+  }
+
+  change verify_qualified_answers {
+    after: [promote_qualified_answers]
+    serves: [queries_qualify_absence]
+    touches: [
+      "crates/stele/tests/qualified_answers.rs",
+      "publication/intent-mutations.json",
+      "intent/runs.stele",
+      "intent/approvals.stele",
+    ]
+    text: "Tag the tests in crates/stele/tests/qualified_answers.rs as examples of queries_qualify_absence on cli, give each a deliberate-break mutation, record each red on its break and green at HEAD, record the owner's approval of the examples the owner names, and mark qualify_query_answers and qualify_exploration_answers done."
+  }
+
+  decision sites_belong_to_innermost_definition {
+    governs: [answers_list_unresolved_sites]
+    text: "A call site belongs to the innermost function, method, type, module or trait in the same file whose span holds the site's start, so a class owns the calls in its own body and each method owns the calls in its body. codemap-graph derives that index once per snapshot from nodes and call_sites, and the CLI prints from it."
+    rejected: "The innermost function or method only: on a structural snapshot of basecamp/fizzy at 9fdf8ca45, 46,540 of 61,611 call sites sit outside every method, most of them in class bodies, so Rails callbacks, associations and test blocks would have no owner. A new site-to-node field in the snapshot schema: the schema already holds both spans, and a field would need a schema version and re-extraction for an answer that is derivable."
+  }
+  decision doubt_list_leaves_out_external {
+    governs: [answers_list_unresolved_sites]
+    text: "The list holds every category except Resolved, ExternalCrate and StandardLibrary, on structural and semantic snapshots alike, so on a structural snapshot it lists the calls the answer could not follow."
+    rejected: "Listing external and standard-library calls: they are known not to reach repository code, and on a semantic snapshot of Stele at 02b7b76 they are 45,935 of 63,938 call sites. Listing only on semantic snapshots: on a structural snapshot the Observed sites are exactly the calls the answer could not follow, and a reader asking about one symbol needs them."
+  }
+  decision context_lists_impact_counts {
+    governs: [answers_list_unresolved_sites]
+    text: "context lists every unresolved site of the one symbol it answers. impact and trace append each symbol's count to its line and end with the total and a pointer to stele code context for the sites."
+    rejected: "Listing the sites in impact and trace: on the semantic snapshot of Stele at 02b7b76 a calls-downstream impact would list a median of 1 site but 80 at the 90th percentile and 777 at most, and upstream 195 and 743, mostly unwrap and clone. Capping the list with a count of the rest: it hides which sites were cut. Grouping by name: it keeps the noise and loses the locations."
+  }
+
+  change list_unresolved_sites {
+    after: [qualify_query_answers]
+    follows: [sites_belong_to_innermost_definition, doubt_list_leaves_out_external, context_lists_impact_counts]
+    serves: [answers_list_unresolved_sites]
+    touches: [
+      "rust:crates/codemap/src/cli.rs#run_context",
+      "rust:crates/codemap/src/cli.rs#run_impact",
+      "rust:crates/codemap/src/cli.rs#run_trace",
+      "plugins/stele/skills/stele/references/code.md",
+    ]
+    creates: [
+      "crates/stele/tests/unresolved_sites.rs",
+    ]
+    text: "Derive the site-to-definition index in codemap-graph, list the context symbol's unresolved sites and count them per symbol in impact and trace before the call-evidence line, and tell agents to read those sites before trusting an answer. Tests in crates/stele/tests/unresolved_sites.rs hold each acceptance criterion."
+  }
+
+  decision json_carries_the_same_qualification {
+    governs: [answers_as_json]
+    text: "--json prints one object per answer with the answer, a calls object holding the snapshot kind, the call sites by category and the parse errors, and the unresolved sites, built from the same values the text prints."
+    rejected: "A JSON answer without the qualification: an agent reading JSON would lose exactly what the text added. A separate review command first: it would invent a format before the answers it bundles have one."
+  }
+
+  change json_answers {
+    after: [list_unresolved_sites]
+    follows: [json_carries_the_same_qualification]
+    serves: [answers_as_json]
+    touches: [
+      "rust:crates/codemap/src/cli.rs#run_context",
+      "rust:crates/codemap/src/cli.rs#run_impact",
+      "rust:crates/codemap/src/cli.rs#run_trace",
+      "rust:crates/codemap/src/cli.rs#run_cycles",
+      "plugins/stele/skills/stele/references/code.md",
+    ]
+    creates: [
+      "crates/stele/tests/json_answers.rs",
+    ]
+    text: "Add --json to context, impact, trace and cycles. Tests in crates/stele/tests/json_answers.rs parse each answer and hold each acceptance criterion."
+  }
+
+  change promote_review_statements {
+    after: [json_answers]
+    serves: [answers_list_unresolved_sites, answers_as_json]
+    touches: [
+      "intent/facts.stele",
+      "intent/approvals.stele",
+      "plans/review-evidence.stele",
+    ]
+    text: "Move answers_list_unresolved_sites and answers_as_json into intent/facts.stele under fails_closed, record the owner's approval of each statement the owner names with --by MortenHusted, and refer to them from this plan through intent."
+  }
+
+  change verify_review_statements {
+    after: [promote_review_statements]
+    serves: [answers_list_unresolved_sites, answers_as_json]
+    touches: [
+      "publication/intent-mutations.json",
+      "intent/runs.stele",
+      "intent/approvals.stele",
+    ]
+    text: "Tag the tests in crates/stele/tests/unresolved_sites.rs and crates/stele/tests/json_answers.rs as examples of their statements on cli, give each a deliberate-break mutation, record each red on its break and green at HEAD, record the owner's approval of the examples the owner names, and mark list_unresolved_sites and json_answers done."
   }
 }

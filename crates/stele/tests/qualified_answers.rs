@@ -35,6 +35,10 @@ fn last_line(text: &str) -> &str {
     text.lines().last().unwrap_or_default()
 }
 
+fn signal_lines<'a>(out: &'a str, kind: &str) -> Vec<&'a str> {
+    out.lines().filter(|line| line.contains(kind)).collect()
+}
+
 fn git(path: &Path, args: &[&str]) {
     let output = Command::new("git")
         .current_dir(path)
@@ -45,6 +49,10 @@ fn git(path: &Path, args: &[&str]) {
 }
 
 fn structural_entry_calls_work() -> (tempfile::TempDir, PathBuf) {
+    extracted_entry_calls_work(&[])
+}
+
+fn extracted_entry_calls_work(flags: &[&str]) -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path().join("repo");
     std::fs::create_dir_all(repo.join("src")).unwrap();
@@ -65,7 +73,9 @@ fn structural_entry_calls_work() -> (tempfile::TempDir, PathBuf) {
     git(&repo, &["commit", "-qm", "base"]);
     let snapshot = dir.path().join("structural.json");
     let output = Command::new(env!("CARGO_BIN_EXE_stele"))
-        .args(["code", "extract", "--path"])
+        .args(["code", "extract"])
+        .args(flags)
+        .arg("--path")
         .arg(&repo)
         .arg("--out")
         .arg(&snapshot)
@@ -77,6 +87,21 @@ fn structural_entry_calls_work() -> (tempfile::TempDir, PathBuf) {
 
 fn semantic_entry_calls_work() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../codemap-topology/tests/fixtures/rust.json")
+}
+
+fn without_symbols(snapshot: &Path) -> (tempfile::TempDir, PathBuf) {
+    let mut json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(snapshot).unwrap()).unwrap();
+    let nodes = json["nodes"].as_array_mut().unwrap();
+    nodes.retain(|node| node["kind"]["kind"] == "File");
+    let files = nodes.len();
+    json["edges"] = serde_json::json!([]);
+    json["report"]["node_counts"] = serde_json::json!({ "file": files });
+    json["report"]["edge_counts"] = serde_json::json!({});
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("without-symbols.json");
+    std::fs::write(&path, json.to_string()).unwrap();
+    (dir, path)
 }
 
 #[test]
@@ -100,6 +125,123 @@ fn calls_only_queries_refuse_on_a_structural_snapshot() {
         let out = stdout(&output);
         for absence in ["no path", "no transitive impact", "no cycles"] {
             assert!(!out.contains(absence), "{args:?}: {out}");
+        }
+    }
+}
+
+#[test]
+fn processes_refuses_on_a_structural_snapshot() {
+    let (_dir, snapshot) = structural_entry_calls_work();
+    let output = code(&["processes"], &snapshot);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(output.stdout.is_empty(), "{output:?}");
+    let err = stderr(&output);
+    assert!(err.contains(REFUSAL), "{err}");
+    assert!(!err.contains("note:"), "{err}");
+}
+
+#[test]
+fn semantic_processes_end_with_the_whole_snapshot_census() {
+    let out = answer(&["processes"], &semantic_entry_calls_work());
+    assert!(
+        out.contains("entry rust:function:src/main.rs#entry (2 steps):"),
+        "{out}"
+    );
+    assert_eq!(last_line(&out), SEMANTIC, "{out}");
+
+    let (_dir, empty) = without_symbols(&semantic_entry_calls_work());
+    let out = answer(&["processes"], &empty);
+    assert!(out.starts_with("no processes detected"), "{out}");
+    assert_eq!(last_line(&out), SEMANTIC, "{out}");
+}
+
+#[test]
+fn exploration_answers_end_with_the_calls_line() {
+    let (_dir, structural) = structural_entry_calls_work();
+    for (snapshot, calls) in [
+        (structural, UNAVAILABLE),
+        (semantic_entry_calls_work(), SEMANTIC),
+    ] {
+        for (command, heading) in [
+            (&["hotspots"][..], "hotspots (non-authoritative"),
+            (
+                &["refactor", "--god-size", "1"],
+                "refactor signals (non-authoritative)",
+            ),
+            (&["clusters"], "clusters (non-authoritative"),
+        ] {
+            let out = answer(command, &snapshot);
+            assert!(out.starts_with(heading), "{command:?}: {out}");
+            assert_eq!(last_line(&out), calls, "{command:?}: {out}");
+        }
+    }
+}
+
+#[test]
+fn refactor_reports_orphans_only_from_resolved_calls() {
+    let (_dir, structural) = structural_entry_calls_work();
+    let out = answer(&["refactor", "--god-size", "1"], &structural);
+    assert!(
+        out.contains("[GodSymbol] rust:function:src/lib.rs#work "),
+        "{out}"
+    );
+    assert!(!out.contains("[Orphan]"), "{out}");
+    assert_eq!(last_line(&out), UNAVAILABLE, "{out}");
+
+    let out = answer(&["refactor"], &semantic_entry_calls_work());
+    assert_eq!(
+        signal_lines(&out, "[Orphan]"),
+        [
+            "  [Orphan] rust:function:src/main.rs#entry  \u{2014} no resolved in-repo callers",
+            "  [Orphan] rust:function:src/main.rs#unused  \u{2014} no resolved in-repo callers",
+        ],
+        "{out}"
+    );
+    assert_eq!(last_line(&out), SEMANTIC, "{out}");
+}
+
+#[test]
+fn a_structural_god_symbol_names_no_call_fan_out() {
+    let (_dir, measured) = extracted_entry_calls_work(&["--measures"]);
+    let out = answer(&["refactor", "--god-cc", "0"], &measured);
+    assert_eq!(
+        signal_lines(&out, "[GodSymbol]"),
+        [
+            "  [GodSymbol] rust:function:src/lib.rs#entry  \u{2014} cc 1  sloc 1",
+            "  [GodSymbol] rust:function:src/lib.rs#work  \u{2014} cc 1  sloc 1",
+        ],
+        "{out}"
+    );
+    assert_eq!(last_line(&out), UNAVAILABLE, "{out}");
+}
+
+#[test]
+fn processes_help_says_it_needs_resolved_calls() {
+    let output = Command::new(env!("CARGO_BIN_EXE_stele"))
+        .args(["code", "processes", "--help"])
+        .output()
+        .expect("run stele");
+    assert!(output.status.success(), "{output:?}");
+    let help = stdout(&output)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(help.contains("--calls required"), "{help}");
+}
+
+#[test]
+fn empty_exploration_answers_end_with_the_calls_line() {
+    let (_dir, extracted) = structural_entry_calls_work();
+    let (_structural, structural) = without_symbols(&extracted);
+    let (_semantic, semantic) = without_symbols(&semantic_entry_calls_work());
+    for (snapshot, calls) in [(structural, UNAVAILABLE), (semantic, SEMANTIC)] {
+        for (command, empty) in [
+            ("hotspots", "no hotspots"),
+            ("refactor", "no refactor signals"),
+            ("clusters", "no clusters"),
+        ] {
+            let out = answer(&[command], &snapshot);
+            assert_eq!(out, format!("{empty}\n{calls}\n"), "{command}");
         }
     }
 }

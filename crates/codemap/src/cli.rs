@@ -332,7 +332,8 @@ pub enum Command {
         #[arg(long, default_value = "off")]
         calls: CallsMode,
     },
-    /// Execution-flow processes traced from entry points. Non-authoritative.
+    /// Execution-flow processes traced from entry points along calls only,
+    /// so it needs a snapshot extracted with --calls required. Non-authoritative.
     Processes {
         #[arg(long, default_value_t = 50)]
         max_steps: usize,
@@ -1423,22 +1424,22 @@ fn run_hotspots(
     let hot = crate::hotspots(&g, d.as_ref().map(|inputs| &inputs.diff), top);
     if hot.is_empty() {
         outputln!("no hotspots");
-        return Ok(());
+    } else {
+        outputln!("hotspots (non-authoritative, top {top}); score = coupling × (churn+1):");
+        for h in &hot {
+            outputln!(
+                "  {} {}  fan-in={} fan-out={} size={}B churn={} score={}",
+                h.kind,
+                h.node,
+                h.fan_in,
+                h.fan_out,
+                h.size_bytes,
+                h.churn,
+                h.score
+            );
+        }
     }
-    outputln!("hotspots (non-authoritative, top {top}); score = coupling × (churn+1):");
-    for h in &hot {
-        outputln!(
-            "  {} {}  fan-in={} fan-out={} size={}B churn={} score={}",
-            h.kind,
-            h.node,
-            h.fan_in,
-            h.fan_out,
-            h.size_bytes,
-            h.churn,
-            h.score
-        );
-    }
-    Ok(())
+    CallEvidence::of(&snap).end_answer(&[])
 }
 
 // One argument per command-line flag; the thresholds are the flags.
@@ -1470,13 +1471,13 @@ fn run_refactor(
     );
     if sigs.is_empty() {
         outputln!("no refactor signals");
-        return Ok(());
+    } else {
+        outputln!("refactor signals (non-authoritative):");
+        for s in &sigs {
+            outputln!("  [{:?}] {}  — {}", s.kind, s.node, s.detail);
+        }
     }
-    outputln!("refactor signals (non-authoritative):");
-    for s in &sigs {
-        outputln!("  [{:?}] {}  — {}", s.kind, s.node, s.detail);
-    }
-    Ok(())
+    CallEvidence::of(&snap).end_answer(&[])
 }
 
 fn run_clusters(
@@ -1491,21 +1492,21 @@ fn run_clusters(
     let cs = crate::clusters(&g, rounds);
     if cs.is_empty() {
         outputln!("no clusters");
-        return Ok(());
-    }
-    outputln!("clusters (non-authoritative, seeded label propagation):");
-    for c in &cs {
-        outputln!(
-            "  {} ({} members, cohesion {:.2}):",
-            c.label,
-            c.members.len(),
-            c.cohesion
-        );
-        for m in &c.members {
-            outputln!("    {m}");
+    } else {
+        outputln!("clusters (non-authoritative, seeded label propagation):");
+        for c in &cs {
+            outputln!(
+                "  {} ({} members, cohesion {:.2}):",
+                c.label,
+                c.members.len(),
+                c.cohesion
+            );
+            for m in &c.members {
+                outputln!("    {m}");
+            }
         }
     }
-    Ok(())
+    CallEvidence::of(&snap).end_answer(&[])
 }
 
 fn run_processes(
@@ -1516,28 +1517,22 @@ fn run_processes(
     language: LanguageArg,
 ) -> Result<()> {
     let snap = nav_snapshot(file, path, calls, language)?;
+    let evidence = CallEvidence::of(&snap);
+    let ks = evidence.answerable_kinds("calls")?;
     let g = crate::Graph::from_snapshot(&snap);
-    let has_calls = snap.edges.iter().any(|e| e.kind == crate::EdgeKind::Calls);
-    if !has_calls {
-        eprintln!(
-            "note: this snapshot has no canonical `calls` edges (syntax-only). \
-                  Every function is an 'entry point', so processes are noisy; \
-                  re-extract with --calls=required for meaningful entry detection."
-        );
-    }
     let procs = crate::processes(&g, max_steps);
     if procs.is_empty() {
         outputln!("no processes detected (no symbols with zero in-repo callers)");
-        return Ok(());
-    }
-    outputln!("processes (non-authoritative, traced from entry points):");
-    for p in &procs {
-        outputln!("  entry {} ({} steps):", p.entry, p.steps.len());
-        for s in &p.steps {
-            outputln!("    {s}");
+    } else {
+        outputln!("processes (non-authoritative, traced from entry points):");
+        for p in &procs {
+            outputln!("  entry {} ({} steps):", p.entry, p.steps.len());
+            for s in &p.steps {
+                outputln!("    {s}");
+            }
         }
     }
-    Ok(())
+    evidence.end_answer(&ks)
 }
 
 fn print_report(s: &crate::Snapshot) -> Result<()> {

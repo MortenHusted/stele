@@ -384,7 +384,9 @@ stele code validate --file snapshot.json
 stele code report --file snapshot.json
 
 # ── Layer 1 navigation (deterministic graph queries) ──
-# Load --file or extract --path; use --calls=required for call-graph queries.
+# Load --file or extract --path. A calls-only query, processes included,
+# needs a snapshot extracted with --calls=required; on a structural snapshot
+# it exits 1. Other answers that include calls end with a calls: line.
 stele code context <symbol>                      # 360° view: container, in/out edges, fan-in/out
 stele code impact <symbol> --direction upstream  # transitive blast radius (callers)
 stele code trace <from> <to> --kinds calls       # shortest call path
