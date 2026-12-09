@@ -79,7 +79,7 @@ unsupported shapes.
   the call does, and create no edge. `policy:association/ruby` reads them to
   relate the classes an association macro names, and `stele topology` draws
   those relations apart from the snapshot's edges. ERB templates (`*.erb`)
-  are part of the Ruby family. Herb 0.11.2, linked in process, returns a template's Ruby with everything outside
+  are part of the Ruby family. Herb 0.11.3, linked in process, returns a template's Ruby with everything outside
   its `<% … %>` tags blanked, so the Ruby sits at the template's own byte
   offsets, and Prism reads it as the body of a method, where `yield` is
   valid. A snapshot names the reader as `erb_parser`. A template contributes a file node and the call sites

@@ -14,14 +14,14 @@ plan compatible_dependencies {
   change refresh_resolved_crates {
     serves: [intent.answers_from_facts]
     follows: [upgrade_compatible_rust]
-    touches: ["Cargo.lock", "crates/codemap/Cargo.toml", "crates/stele/Cargo.toml"]
+    touches: ["Cargo.lock", "crates/codemap/Cargo.toml", "crates/codemap-graph/src/schema.rs", "crates/stele/Cargo.toml"]
     text: "Given the refreshed lock, RustSec is clean and the repository's Rust and workspace CI checks pass."
   }
   change refresh_phpactor {
     serves: [intent.fails_closed]
     follows: [pin_current_phpactor]
     touches: ["toolchain/php/composer.json", "toolchain/php/composer.lock", "benchmarks/php.json"]
-    text: "Given the updated operator, Composer audit passes and the same labeled oracle and pinned Monica corpus still pass."
+    text: "Given the updated operator, Composer audit passes, the labeled edges on ordinary PHP inputs remain intact, and CI's pinned Laravel template oracle passes."
   }
 
   decision pin_current_ci_action {
