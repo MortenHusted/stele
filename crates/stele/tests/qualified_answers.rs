@@ -220,6 +220,20 @@ fn a_structural_god_symbol_names_no_call_fan_out() {
 }
 
 #[test]
+fn processes_help_says_it_needs_resolved_calls() {
+    let output = Command::new(env!("CARGO_BIN_EXE_stele"))
+        .args(["code", "processes", "--help"])
+        .output()
+        .expect("run stele");
+    assert!(output.status.success(), "{output:?}");
+    let help = stdout(&output)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(help.contains("--calls required"), "{help}");
+}
+
+#[test]
 fn empty_exploration_answers_end_with_the_calls_line() {
     let (_dir, extracted) = structural_entry_calls_work();
     let (_structural, structural) = without_symbols(&extracted);

@@ -332,7 +332,8 @@ pub enum Command {
         #[arg(long, default_value = "off")]
         calls: CallsMode,
     },
-    /// Execution-flow processes traced from entry points. Non-authoritative.
+    /// Execution-flow processes traced from entry points along calls only,
+    /// so it needs a snapshot extracted with --calls required. Non-authoritative.
     Processes {
         #[arg(long, default_value_t = 50)]
         max_steps: usize,
