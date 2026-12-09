@@ -110,19 +110,11 @@ jobs:
         run: ruby bin/cpp-benchmark.d/test/score_test.rb
       - name: C++ public preparation controls
         run: ruby bin/prepare-cpp-benchmark.d/test/preparation_test.rb
-      - name: Prepare pinned secret scanner test archive
+      - name: Build the pinned secret scanner test archive
         run: |
-          python3 - <<'PYTHON'
-          import hashlib, json, os, pathlib, platform, urllib.request
-          contract = json.loads(pathlib.Path("toolchain/security/gitleaks.json").read_text())
-          arch = {"x86_64": "linux_x64", "aarch64": "linux_arm64"}[platform.machine()]
-          asset = contract["assets"][arch]
-          archive = pathlib.Path(os.environ["RUNNER_TEMP"]) / "stele-gitleaks-test.tar.gz"
-          urllib.request.urlretrieve(asset["url"], archive)
-          assert hashlib.file_digest(archive.open("rb"), "sha256").hexdigest() == asset["archive_sha256"]
-          with open(os.environ["GITHUB_ENV"], "a") as env:
-              env.write("STELE_GITLEAKS_ARCHIVE=" + str(archive) + "\n")
-          PYTHON
+          archive="$RUNNER_TEMP/stele-gitleaks-test.tar.gz"
+          bin/build-gitleaks --out "$archive"
+          echo "STELE_GITLEAKS_ARCHIVE=$archive" >> "$GITHUB_ENV"
       - name: Test export inventory and native scanner refusal controls
         run: ruby bin/export-review.d/test/review_test.rb
       - name: Test release dependency notice and packaging boundaries

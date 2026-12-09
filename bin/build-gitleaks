@@ -1,0 +1,122 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'rbconfig'
+def setup_error(message)
+  warn message
+  exit 2
+end
+
+if RbConfig::CONFIG['prefix'].start_with?('/System/Library/Frameworks/Ruby.framework')
+  candidates = ['mise', '/opt/homebrew/bin/mise', File.expand_path('~/.local/bin/mise')].map do |mise|
+    begin
+      IO.popen([mise, 'which', 'ruby'], err: File::NULL) { |io| io.read }.strip
+    rescue Errno::ENOENT
+      nil
+    end
+  end
+  candidates << File.expand_path('~/.local/share/mise/installs/ruby/latest/bin/ruby')
+  mise_ruby = candidates.find { |path| path && !path.empty? && File.executable?(path) }
+  setup_error 'build-gitleaks: prepare a mise Ruby before running this command' unless mise_ruby
+  exec mise_ruby, File.expand_path(__FILE__), *ARGV
+end
+
+def install_and_require(*gem_names)
+  missing = gem_names.reject do |name|
+    require name
+    true
+  rescue LoadError
+    false
+  end
+  return if missing.empty?
+
+  setup_error "Missing gems: #{missing.join(', ')}; prepare dependencies before scripted use" unless ARGV.empty? && $stdin.tty?
+  puts "Missing gems: #{missing.join(', ')}. Would you like to install them? (y/n)"
+  setup_error "#{missing.join(', ')} required for this script. Exiting." unless $stdin.gets.to_s.chomp.downcase == "y"
+  system("gem", "install", *missing) or setup_error('gem install failed')
+  Gem.clear_paths
+  missing.each { |name| require name }
+end
+
+install_and_require "tty-option", "tty-prompt", "tty-command"
+
+require 'tempfile'
+require 'tmpdir'
+require_relative 'export-review.d/review'
+
+class BuildGitleaksCommand
+  include TTY::Option
+  usage do
+    program 'build-gitleaks'
+    no_command
+    desc 'Build the pinned Gitleaks source and verify the resulting scanner archive.'
+    example 'bin/build-gitleaks --out /local/gitleaks.tar.gz'
+  end
+  option(:out) { long '--out PATH'; desc 'Path for the new scanner archive' }
+  option(:target) { long '--target TARGET'; desc 'darwin_arm64, linux_arm64, or linux_x64 (defaults to host)' }
+  flag(:help) { short '-h'; long '--help'; desc 'Show help' }
+end
+
+command = BuildGitleaksCommand.new
+command.parse
+if command.params[:help]
+  puts command.help
+  exit
+end
+unless command.params.valid?
+  abort command.help
+end
+out = command.params[:out]
+out = TTY::Prompt.new.ask('New archive path', required: true) if ARGV.empty? && $stdin.tty?
+abort command.help unless out
+out = File.expand_path(out)
+abort 'Scanner archive already exists' if File.exist?(out) || File.symlink?(out)
+
+root = File.expand_path('..', __dir__)
+contract = JSON.parse(File.read(File.join(root, 'toolchain/security/gitleaks.json')))
+target = command.params[:target] || ExportReview.platform
+asset = contract.fetch('assets').fetch(target) { abort 'Unsupported scanner target' }
+source = contract.fetch('source')
+goos, cpu = target.split('_')
+goarch = cpu == 'x64' ? 'amd64' : cpu
+version = contract.fetch('version_output')
+runner = TTY::Command.new
+modfile = File.join(root, 'toolchain/security/gitleaks/go.mod')
+
+Dir.mktmpdir('stele-gitleaks') do |dir|
+  download = File.join(dir, 'source.tar.gz')
+  work = File.join(dir, 'source')
+  Dir.mkdir(work)
+  runner.run('curl', '-q', '--fail', '--silent', '--show-error', '--location', '--output', download, source.fetch('url'))
+  ExportReview.verify_pin(download, source.fetch('sha256'))
+  runner.run('tar', '-xzf', download, '--strip-components', '1', '-C', work)
+  binary = File.join(dir, 'gitleaks')
+  env = {
+    'GOENV' => 'off', 'GOFLAGS' => '', 'GOEXPERIMENT' => '', 'GOWORK' => 'off',
+    'CGO_ENABLED' => '0', 'GOOS' => goos, 'GOARCH' => goarch, 'GOAMD64' => 'v1', 'GOARM64' => 'v8.0',
+    'GOTOOLCHAIN' => source.fetch('go_toolchain'), 'GOSUMDB' => 'sum.golang.org',
+    'GOPROXY' => 'https://proxy.golang.org', 'GOVCS' => '*:off',
+    'GONOPROXY' => '', 'GONOSUMDB' => '', 'GOPRIVATE' => ''
+  }
+  linker = "-s -w -X=github.com/zricethezav/gitleaks/v8/version.Version=#{version}"
+  runner.run(env, 'go', 'build', "-modfile=#{modfile}", '-mod=readonly', '-trimpath',
+    '-buildvcs=false', '-tags=gore2regex', "-ldflags=#{linker}", '-o', binary, '.', chdir: work)
+  notice = File.join(work, 'LICENSE')
+  ExportReview.verify_pin(notice, asset.fetch('license_sha256'))
+  ENV['SOURCE_DATE_EPOCH'] = '0'
+  Tempfile.create(['gitleaks-', '.tar.gz'], File.dirname(out)) do |archive|
+    Zlib::GzipWriter.wrap(archive, Zlib::NO_COMPRESSION) do |gzip|
+      gzip.mtime = 0
+      Gem::Package::TarWriter.new(gzip) do |tar|
+        tar.add_file_simple('LICENSE', 0o644, File.size(notice)) { |entry| entry.write(File.binread(notice)) }
+        tar.add_file_simple('gitleaks', 0o755, File.size(binary)) { |entry| entry.write(File.binread(binary)) }
+      end
+    end
+    { 'binary_sha256' => binary, 'archive_sha256' => archive.path }.each do |key, path|
+      sha = Digest::SHA256.file(path).hexdigest
+      abort "#{target} #{key} differs from the pin (built #{sha})" unless sha == asset.fetch(key)
+    end
+    File.link(archive.path, out)
+  end
+end
+puts out
