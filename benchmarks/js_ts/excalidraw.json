@@ -1,12 +1,12 @@
 {
   "bundle": {
-    "collect_candidates.mjs": "c5dea7fc0eead687b0bdb4f1edc734687506dbbc196a78aaa7f7ae11134ec43e",
-    "manifest.json": "9cfdcaf1c23531faf6fe4c77c152b7c9472d906b2dbc4beb535196b88d07ec66",
-    "node_modules/typescript/lib/typescript.js": "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675",
-    "package-lock.json": "89b582777bfed9f43fc3e4f26b27d773bfec907eaa55182256c13db8ef475c6f",
-    "package.json": "358fceed942750f458990739198b1a5b35b3bd5450a929fa963a8cca0d57599d",
-    "probe.mjs": "691b0e2a2eaed18c455cd4510b89203a2c54769bf4111f962af87fc102d04802",
-    "resolve.mjs": "f8b40b4c9c9a1dccee115c4ba70bbbb2b679de9a696f7929d45810203b6d6a76"
+    "collect_candidates.mjs": "4c22106df904e67396acbfe08e65d967def5fffc5d08a6ce95c693638f62115d",
+    "manifest.json": "cce02ee79e634cbc06482999dc44f73fb6b9d8964d5d2192f995d131ab53ce26",
+    "node_modules/typescript/lib/typescript.js": "569177652966bd528c319171c7dd22860dbf72bde116cbc4f644f1d02bb12e39",
+    "package-lock.json": "4464e2af5ea8c9763ad1c9807b00d71e0a95b37d291d7c1180eca40965ea3cef",
+    "package.json": "03eec3a87f6212f9e51538807b10a48f3fe49d87a4d6ef5f228e8478a179ba7e",
+    "probe.mjs": "69ccf7b41e3741b9516ee0475413132c0037f58a97c2b021f39f0d86ef427898",
+    "resolve.mjs": "b26c7fa09fecc0af7b0df7d71f697ebd0b26c73c33ee03c2745fa3e8f222c89a"
   },
   "commit": "f39ac4a653335efaaaf9834bf28e9ffc1452cb59",
   "contract": "stele-js-ts-source-preparation/v1",
@@ -17,7 +17,7 @@
     },
     "inputs": {
       "path": "benchmarks/js_ts/excalidraw-inputs.json",
-      "sha256": "9b4fbb3a40a055ed0d02d6177db37316ba14beef45a4e7ce08a71cebae8588e3"
+      "sha256": "1d430b236c07a7f22b8e3278657612591e7901afe58dc52ae7665345f92fd888"
     },
     "oracle": {
       "path": "benchmarks/js_ts/excalidraw-oracle.json",
@@ -26,9 +26,9 @@
   },
   "license": "MIT",
   "license_url": "https://github.com/excalidraw/excalidraw/blob/f39ac4a653335efaaaf9834bf28e9ffc1452cb59/LICENSE",
-  "node_version": "22.22.2",
+  "node_version": "22.24.0",
   "project": "tsconfig.json",
   "repository": "https://github.com/excalidraw/excalidraw.git",
-  "typescript_version": "5.9.3",
+  "typescript_version": "6.0.3",
   "yarn_version": "1.22.22"
 }

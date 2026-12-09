@@ -1772,8 +1772,8 @@ mod tests {
             compiler_sha256: "3".repeat(64),
             helper_sha256: "4".repeat(64),
             evidence_sha256: "5".repeat(64),
-            node_version: "v22.22.2".to_owned(),
-            typescript_version: "5.9.3".to_owned(),
+            node_version: "v22.24.0".to_owned(),
+            typescript_version: "6.0.3".to_owned(),
             policy: JS_TS_SEMANTIC_POLICY.to_owned(),
         };
         let plain = SnapshotIdentity::build(

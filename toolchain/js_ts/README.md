@@ -5,7 +5,7 @@ family. The U1 probe returns compiler candidates; production Rust admission
 checks exact source witnesses before emitting canonical calls. Full application
 acceptance passed within the documented supported regime.
 
-The probe uses Node 22.22.2 and TypeScript 5.9.3. `package-lock.json` pins the
+The probe uses Node 22.24.0 and TypeScript 6.0.3. `package-lock.json` pins the
 compiler package; `manifest.json` pins the executable compiler content. The
 operator supplies a separate Node content pin in `runtime.json`:
 

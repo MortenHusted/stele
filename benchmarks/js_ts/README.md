@@ -19,7 +19,7 @@ The layout separates filenames and literal hashes to avoid that false
 credential context while preserving every value, with unchanged scan rules
 and no ignore entries.
 
-Use Node 22.22.2 and a clean public checkout at the commit in `excalidraw.json`,
+Use Node 22.24.0 and a clean public checkout at the commit in `excalidraw.json`,
 with origin `https://github.com/excalidraw/excalidraw.git`. Inside that checkout,
 prepare dependencies using the repository's `packageManager` pin:
 

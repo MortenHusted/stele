@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import ts from "./typescript.cjs";
-import { collectCandidates } from "./collect_candidates.mjs";
+import { collectCandidates, compilerOptionsForAnalysis } from "./collect_candidates.mjs";
 
 const root = "/__codemap__/source";
 const tools = "/__codemap__/typescript/lib";
@@ -34,7 +34,7 @@ function control() {
   if (fs.readSync(0, byte, 0, 1, null) !== 1) throw new Error("parent control closed");
 }
 function frame(value) { fs.writeSync(1, JSON.stringify(value) + "\n"); }
-if (process.version !== "v22.22.2" || ts.version !== "5.9.3") throw new Error("unpinned runtime/compiler version");
+if (process.version !== "v22.24.0" || ts.version !== "6.0.3") throw new Error("unpinned runtime/compiler version");
 frame({ phase: "ready", node: process.version, typescript: ts.version });
 control();
 const request = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
@@ -155,7 +155,7 @@ const config = ts.parseJsonConfigFileContent(loaded.config, configHost, path.pos
 verifyHost();
 if (config.errors.length || config.projectReferences?.length) throw new Error("invalid or referenced project");
 if (config.options.plugins?.length) throw new Error("compiler plugins are unsupported");
-const options = { ...config.options, noEmit: true };
+const options = compilerOptionsForAnalysis(ts, config.options);
 function configuredPath(value) {
   const p = normalize(value);
   if (!permitted(p) || excluded(p)) throw new Error("configured path outside captured roots");

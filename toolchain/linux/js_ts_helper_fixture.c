@@ -17,12 +17,12 @@ int main(int argc, char **argv) {
     if (argc < 2) return 2;
     const char *mode = argc == 2 ? argv[1] : strrchr(argv[0], '/') + 1;
     if (!strcmp(mode, "ready-version")) {
-        emit("{\"phase\":\"ready\",\"node\":\"v99.0.0\",\"typescript\":\"5.9.3\"}\n"); hang();
+        emit("{\"phase\":\"ready\",\"node\":\"v99.0.0\",\"typescript\":\"6.0.3\"}\n"); hang();
     }
     if (!strcmp(mode, "result-schema")) {
-        emit("{\"phase\":\"ready\",\"node\":\"v22.22.2\",\"typescript\":\"5.9.3\"}\n");
+        emit("{\"phase\":\"ready\",\"node\":\"v22.24.0\",\"typescript\":\"6.0.3\"}\n");
         control('1');
-        emit("{\"phase\":\"result\",\"schema\":\"wrong\",\"compiler\":\"5.9.3\",\"node\":\"v22.22.2\",\"project\":\"tsconfig.json\",\"options\":{},\"program_files\":[],\"inputs\":{},\"lookups\":[],\"sites\":[],\"aliases\":[],\"diagnostics\":[],\"program_diagnostics\":{\"options\":0,\"global\":0,\"syntactic\":0}}\n");
+        emit("{\"phase\":\"result\",\"schema\":\"wrong\",\"compiler\":\"6.0.3\",\"node\":\"v22.24.0\",\"project\":\"tsconfig.json\",\"options\":{},\"program_files\":[],\"inputs\":{},\"lookups\":[],\"sites\":[],\"aliases\":[],\"diagnostics\":[],\"program_diagnostics\":{\"options\":0,\"global\":0,\"syntactic\":0}}\n");
         hang();
     }
     if (!strcmp(mode, "silent")) hang();

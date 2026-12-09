@@ -226,8 +226,8 @@ fn js_ts_positive_paths_preserve_exact_selections_and_reject_syntax() {
         compiler_sha256: "c".repeat(64),
         helper_sha256: "d".repeat(64),
         evidence_sha256: "e".repeat(64),
-        node_version: "22.22.2".into(),
-        typescript_version: "5.9.3".into(),
+        node_version: "22.24.0".into(),
+        typescript_version: "6.0.3".into(),
         policy: JS_TS_SEMANTIC_POLICY.into(),
     });
     let mut provenance = snapshot.nodes[0].provenance.clone();

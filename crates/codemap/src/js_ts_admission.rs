@@ -1133,7 +1133,7 @@ mod tests {
         let call = location(raw.call_anchors[0].span, "CallExpression");
         let callee = location(raw.call_anchors[0].callee, "Identifier");
         let mut evidence: CompilerEvidence = serde_json::from_value(json!({
-            "phase": "result", "schema": "js-ts-helper/1", "compiler": "5.9.3", "node": "v22.22.2",
+            "phase": "result", "schema": "js-ts-helper/1", "compiler": "6.0.3", "node": "v22.24.0",
             "project": "tsconfig.json", "options": {}, "inputs": {}, "lookups": [], "aliases": [],
             "program_files": [{"path": "{source}/source.ts", "declaration": false, "common_js": false}],
             "program_diagnostics": {"options": 0, "global": 0, "syntactic": 0}, "diagnostics": [],

@@ -20,7 +20,7 @@ use crate::schema::{JS_TS_SEMANTIC_POLICY, JsTsSemanticInputs, sha256_hex};
 const HELPER: &[u8] = include_bytes!("../../../toolchain/js_ts/resolve.mjs");
 const COLLECTOR: &[u8] = include_bytes!("../../../toolchain/js_ts/collect_candidates.mjs");
 const LOCK: &[u8] = include_bytes!("../../../toolchain/js_ts/package-lock.json");
-const COMPILER_SHA: &str = "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675";
+const COMPILER_SHA: &str = "569177652966bd528c319171c7dd22860dbf72bde116cbc4f644f1d02bb12e39";
 pub(crate) const OUTPUT_LIMIT: u64 = 128 * 1024 * 1024;
 pub(crate) const ERROR_LIMIT: u64 = 1024 * 1024;
 pub(crate) const DEADLINE: Duration = Duration::from_secs(180);
@@ -239,7 +239,7 @@ fn run_helper(
     let ready_bytes = await_frame(&mut process.0, &output, &errors, 0, deadline, 4096)?;
     let ready: Ready = serde_json::from_slice(&ready_bytes)?;
     ensure!(
-        ready.phase == "ready" && ready.node == "v22.22.2" && ready.typescript == "5.9.3",
+        ready.phase == "ready" && ready.node == "v22.24.0" && ready.typescript == "6.0.3",
         "invalid helper ready frame"
     );
     let before = catalog.inspect(process.0.id())?;
@@ -402,7 +402,7 @@ fn run_linux_helper(
     let mut session = HelperSession::spawn(launch, guard)?;
     let ready: Ready = serde_json::from_slice(&session.read_frame(4096)?)?;
     ensure!(
-        ready.phase == "ready" && ready.node == "v22.22.2" && ready.typescript == "5.9.3",
+        ready.phase == "ready" && ready.node == "v22.24.0" && ready.typescript == "6.0.3",
         "invalid helper ready frame"
     );
     let before = session.images(runtime, kernel)?;
@@ -493,8 +493,8 @@ fn validate_evidence(
     ensure!(
         evidence.phase == "result"
             && evidence.schema == "js-ts-helper/1"
-            && evidence.node == "v22.22.2"
-            && evidence.compiler == "5.9.3"
+            && evidence.node == "v22.24.0"
+            && evidence.compiler == "6.0.3"
             && evidence.project == project,
         "invalid helper result identity"
     );
