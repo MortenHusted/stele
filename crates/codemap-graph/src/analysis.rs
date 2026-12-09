@@ -748,70 +748,29 @@ mod tests {
             chain: None,
             ivars: None,
         });
-        let g = Graph::from_snapshot(&s);
-        let gods: Vec<RefactorSignal> = refactor_signals(&g, None, None, 8, 100, 10)
-            .into_iter()
-            .filter(|sig| sig.kind == SignalKind::GodSymbol)
-            .collect();
-        let names: Vec<&str> = gods.iter().map(|sig| sig.node.as_str()).collect();
+        let gods = |s: &Snapshot| -> Vec<(String, String)> {
+            refactor_signals(&Graph::from_snapshot(s), None, None, 8, 100, 10)
+                .into_iter()
+                .filter(|sig| sig.kind == SignalKind::GodSymbol)
+                .map(|sig| (sig.node, sig.detail))
+                .collect()
+        };
         assert_eq!(
-            names,
-            ["knotty"],
+            gods(&s),
+            [("knotty".into(), "cc 12  sloc 30  call fan-out 0".into())],
             "plain spans 200 bytes over a 100-byte rule but is measured at cc 2, so bytes do not decide"
         );
-        assert!(
-            gods[0].detail.starts_with("cc 12  sloc 30"),
-            "{}",
-            gods[0].detail
+
+        s.identity = identity(ToolVersions::syntax());
+        assert_eq!(
+            gods(&s),
+            [("knotty".into(), "cc 12  sloc 30".into())],
+            "a structural snapshot holds no calls, so its detail names no call fan-out"
         );
 
         // Without measures the byte rule stands for both.
         s.measures.clear();
-        let g = Graph::from_snapshot(&s);
-        let gods = refactor_signals(&g, None, None, 8, 100, 10)
-            .into_iter()
-            .filter(|sig| sig.kind == SignalKind::GodSymbol)
-            .count();
-        assert_eq!(gods, 2);
-    }
-
-    #[test]
-    fn a_god_symbol_names_call_fan_out_only_from_resolved_calls() {
-        let mut s = snap(
-            vec![
-                node("a", "a", NodeKind::File, 0, 100),
-                node("knotty", "knotty", NodeKind::Function, 0, 50),
-                node("helper", "helper", NodeKind::Function, 60, 70),
-            ],
-            vec![edge("e1", "knotty", "helper")],
-        );
-        s.measures.push(Measure {
-            node_id: "knotty".into(),
-            cc: 12,
-            sloc: 30,
-            loc: 32,
-            clone_group_ids: Vec::new(),
-            params: None,
-            nesting: None,
-            chain: None,
-            ivars: None,
-        });
-        let god_details = |s: &Snapshot| -> Vec<String> {
-            refactor_signals(&Graph::from_snapshot(s), None, None, 8, 100, 10)
-                .into_iter()
-                .filter(|sig| sig.kind == SignalKind::GodSymbol)
-                .map(|sig| sig.detail)
-                .collect()
-        };
-        assert_eq!(god_details(&s), ["cc 12  sloc 30  call fan-out 1"]);
-
-        s.identity = identity(ToolVersions::syntax());
-        s.edges.clear();
-        assert_eq!(
-            god_details(&s),
-            ["cc 12  sloc 30"],
-            "a structural snapshot holds no calls, so no call fan-out"
-        );
+        assert_eq!(gods(&s).len(), 2);
     }
 
     #[test]

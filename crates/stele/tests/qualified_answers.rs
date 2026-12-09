@@ -35,6 +35,10 @@ fn last_line(text: &str) -> &str {
     text.lines().last().unwrap_or_default()
 }
 
+fn signal_lines<'a>(out: &'a str, kind: &str) -> Vec<&'a str> {
+    out.lines().filter(|line| line.contains(kind)).collect()
+}
+
 fn git(path: &Path, args: &[&str]) {
     let output = Command::new("git")
         .current_dir(path)
@@ -185,12 +189,8 @@ fn refactor_reports_orphans_only_from_resolved_calls() {
     assert_eq!(last_line(&out), UNAVAILABLE, "{out}");
 
     let out = answer(&["refactor"], &semantic_entry_calls_work());
-    let orphans: Vec<&str> = out
-        .lines()
-        .filter(|line| line.contains("[Orphan]"))
-        .collect();
     assert_eq!(
-        orphans,
+        signal_lines(&out, "[Orphan]"),
         [
             "  [Orphan] rust:function:src/main.rs#entry  \u{2014} no resolved in-repo callers",
             "  [Orphan] rust:function:src/main.rs#unused  \u{2014} no resolved in-repo callers",
@@ -204,12 +204,8 @@ fn refactor_reports_orphans_only_from_resolved_calls() {
 fn a_structural_god_symbol_names_no_call_fan_out() {
     let (_dir, measured) = extracted_entry_calls_work(&["--measures"]);
     let out = answer(&["refactor", "--god-cc", "0"], &measured);
-    let gods: Vec<&str> = out
-        .lines()
-        .filter(|line| line.contains("[GodSymbol]"))
-        .collect();
     assert_eq!(
-        gods,
+        signal_lines(&out, "[GodSymbol]"),
         [
             "  [GodSymbol] rust:function:src/lib.rs#entry  \u{2014} cc 1  sloc 1",
             "  [GodSymbol] rust:function:src/lib.rs#work  \u{2014} cc 1  sloc 1",
