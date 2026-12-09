@@ -45,6 +45,10 @@ fn git(path: &Path, args: &[&str]) {
 }
 
 fn structural_entry_calls_work() -> (tempfile::TempDir, PathBuf) {
+    extracted_entry_calls_work(&[])
+}
+
+fn extracted_entry_calls_work(flags: &[&str]) -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path().join("repo");
     std::fs::create_dir_all(repo.join("src")).unwrap();
@@ -65,7 +69,9 @@ fn structural_entry_calls_work() -> (tempfile::TempDir, PathBuf) {
     git(&repo, &["commit", "-qm", "base"]);
     let snapshot = dir.path().join("structural.json");
     let output = Command::new(env!("CARGO_BIN_EXE_stele"))
-        .args(["code", "extract", "--path"])
+        .args(["code", "extract"])
+        .args(flags)
+        .arg("--path")
         .arg(&repo)
         .arg("--out")
         .arg(&snapshot)
@@ -192,6 +198,25 @@ fn refactor_reports_orphans_only_from_resolved_calls() {
         "{out}"
     );
     assert_eq!(last_line(&out), SEMANTIC, "{out}");
+}
+
+#[test]
+fn a_structural_god_symbol_names_no_call_fan_out() {
+    let (_dir, measured) = extracted_entry_calls_work(&["--measures"]);
+    let out = answer(&["refactor", "--god-cc", "0"], &measured);
+    let gods: Vec<&str> = out
+        .lines()
+        .filter(|line| line.contains("[GodSymbol]"))
+        .collect();
+    assert_eq!(
+        gods,
+        [
+            "  [GodSymbol] rust:function:src/lib.rs#entry  \u{2014} cc 1  sloc 1",
+            "  [GodSymbol] rust:function:src/lib.rs#work  \u{2014} cc 1  sloc 1",
+        ],
+        "{out}"
+    );
+    assert_eq!(last_line(&out), UNAVAILABLE, "{out}");
 }
 
 #[test]

@@ -181,7 +181,8 @@ impl Hotspot {
 /// A hub is verified call fan-in at or above `hub_threshold`; fan-in over
 /// `inherits`, `implements`, and `extends` is a [`SignalKind::Base`]
 /// instead. When the snapshot carries measures, a callable is a god
-/// symbol on `cc > god_cc` or call fan-out at or above `hub_threshold`;
+/// symbol on `cc > god_cc` or call fan-out at or above `hub_threshold`,
+/// and its detail names that call fan-out only from a semantic snapshot;
 /// without measures the span rule (`god_size_bytes`) and fan-out over
 /// every edge kind stand. An orphan, a function or method without a
 /// resolved caller, comes only from a semantic snapshot, since a
@@ -247,13 +248,18 @@ pub fn refactor_signals(
         match measures.get(id.as_str()) {
             Some(measure) => {
                 if measure.cc > god_cc || mt.calls_out >= hub_threshold {
+                    let detail = if resolved_calls {
+                        format!(
+                            "cc {}  sloc {}  call fan-out {}",
+                            measure.cc, measure.sloc, mt.calls_out
+                        )
+                    } else {
+                        format!("cc {}  sloc {}", measure.cc, measure.sloc)
+                    };
                     signals.push(RefactorSignal {
                         kind: SignalKind::GodSymbol,
                         node: id.clone(),
-                        detail: format!(
-                            "cc {}  sloc {}  call fan-out {}",
-                            measure.cc, measure.sloc, mt.calls_out
-                        ),
+                        detail,
                     });
                 }
             }
@@ -767,6 +773,45 @@ mod tests {
             .filter(|sig| sig.kind == SignalKind::GodSymbol)
             .count();
         assert_eq!(gods, 2);
+    }
+
+    #[test]
+    fn a_god_symbol_names_call_fan_out_only_from_resolved_calls() {
+        let mut s = snap(
+            vec![
+                node("a", "a", NodeKind::File, 0, 100),
+                node("knotty", "knotty", NodeKind::Function, 0, 50),
+                node("helper", "helper", NodeKind::Function, 60, 70),
+            ],
+            vec![edge("e1", "knotty", "helper")],
+        );
+        s.measures.push(Measure {
+            node_id: "knotty".into(),
+            cc: 12,
+            sloc: 30,
+            loc: 32,
+            clone_group_ids: Vec::new(),
+            params: None,
+            nesting: None,
+            chain: None,
+            ivars: None,
+        });
+        let god_details = |s: &Snapshot| -> Vec<String> {
+            refactor_signals(&Graph::from_snapshot(s), None, None, 8, 100, 10)
+                .into_iter()
+                .filter(|sig| sig.kind == SignalKind::GodSymbol)
+                .map(|sig| sig.detail)
+                .collect()
+        };
+        assert_eq!(god_details(&s), ["cc 12  sloc 30  call fan-out 1"]);
+
+        s.identity = identity(ToolVersions::syntax());
+        s.edges.clear();
+        assert_eq!(
+            god_details(&s),
+            ["cc 12  sloc 30"],
+            "a structural snapshot holds no calls, so no call fan-out"
+        );
     }
 
     #[test]
