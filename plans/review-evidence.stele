@@ -85,22 +85,30 @@ plan review_evidence {
     rejected: "Keeping the stderr note and the answer for processes: every function is listed as an entry point with no steps, and a reader that drops stderr takes the list for the program's entry points. Refusing hotspots, refactor and clusters on a structural snapshot: their containment, import and size signals are facts there and would be lost."
   }
 
+  decision orphans_need_resolved_calls {
+    governs: [queries_qualify_absence]
+    text: "refactor emits an Orphan signal only from a semantic snapshot, and words it as no resolved in-repo callers. Its cycle and hub signals already come only from calls edges, which a structural snapshot does not hold."
+    rejected: "Keeping Orphan signals on a structural snapshot behind the calls line: each line states that a symbol has no in-repo callers, an absence the snapshot could not see; on a structural snapshot of Stele they were 3,916 of 4,391 signals. Filtering them in the CLI: refactor_signals would still derive them for any other reader."
+  }
+
   change qualify_exploration_answers {
     after: [qualify_query_answers]
-    follows: [processes_is_calls_only, counts_without_a_ratio, one_call_evidence_value]
+    follows: [processes_is_calls_only, orphans_need_resolved_calls, counts_without_a_ratio, one_call_evidence_value]
     serves: [queries_qualify_absence]
     touches: [
       "rust:crates/codemap/src/cli.rs#run_processes",
       "rust:crates/codemap/src/cli.rs#run_hotspots",
       "rust:crates/codemap/src/cli.rs#run_refactor",
       "rust:crates/codemap/src/cli.rs#run_clusters",
+      "rust:crates/codemap-graph/src/analysis.rs#refactor_signals",
       "crates/stele/tests/qualified_answers.rs",
       "crates/stele/tests/code_languages.rs",
       "crates/stele/tests/code_broken_pipe.rs",
       "plugins/stele/skills/stele/references/code.md",
+      "plugins/stele/skills/stele-onboard/SKILL.md",
       "README.md",
     ]
-    text: "Refuse processes on a structural snapshot and drop its stderr note, end hotspots, refactor and clusters with the call-evidence line including their empty answers, and say in the README and the code reference that a calls-only query needs a semantic snapshot. The Ruby navigation test stops asking a structural snapshot for processes, and the closed-stdout test runs clusters in its place. Tests in crates/stele/tests/qualified_answers.rs hold each acceptance criterion."
+    text: "Refuse processes on a structural snapshot and drop its stderr note, derive refactor's Orphan signals only from a semantic snapshot, end hotspots, refactor and clusters with the call-evidence line including their empty answers, and say in the README and the code reference that a calls-only query needs a semantic snapshot. The Ruby navigation test stops asking a structural snapshot for processes, and the closed-stdout test runs clusters in its place. Tests in crates/stele/tests/qualified_answers.rs hold each acceptance criterion."
   }
 
   change promote_qualified_answers {
