@@ -1,6 +1,3 @@
-//! A navigation answer never reports an absence of calls its snapshot could
-//! not see.
-
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -48,8 +45,7 @@ fn git(path: &Path, args: &[&str]) {
     assert!(output.status.success(), "{}", stderr(&output));
 }
 
-/// A snapshot of `entry` calling `work`, extracted without a resolver.
-fn structural() -> (tempfile::TempDir, PathBuf) {
+fn structural_entry_calls_work() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path().join("repo");
     std::fs::create_dir_all(repo.join("src")).unwrap();
@@ -80,15 +76,13 @@ fn structural() -> (tempfile::TempDir, PathBuf) {
     (dir, snapshot)
 }
 
-/// Module `demo` holds `entry`, `work` and `unused`; the resolver proved
-/// one call, `entry` to `work`.
-fn semantic() -> PathBuf {
+fn semantic_entry_calls_work() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../codemap-topology/tests/fixtures/rust.json")
 }
 
 #[test]
 fn calls_only_queries_refuse_on_a_structural_snapshot() {
-    let (_dir, snapshot) = structural();
+    let (_dir, snapshot) = structural_entry_calls_work();
     for args in [
         &[
             "impact",
@@ -113,7 +107,7 @@ fn calls_only_queries_refuse_on_a_structural_snapshot() {
 
 #[test]
 fn structural_context_counts_edges_by_kind_and_says_calls_are_unavailable() {
-    let (_dir, snapshot) = structural();
+    let (_dir, snapshot) = structural_entry_calls_work();
     let out = answer(&["context", "work"], &snapshot);
     assert!(out.contains("fan-in: contains 1  fan-out: none"), "{out}");
     assert_eq!(last_line(&out), UNAVAILABLE, "{out}");
@@ -121,7 +115,7 @@ fn structural_context_counts_edges_by_kind_and_says_calls_are_unavailable() {
 
 #[test]
 fn structural_impact_over_all_kinds_answers_and_says_calls_are_unavailable() {
-    let (_dir, snapshot) = structural();
+    let (_dir, snapshot) = structural_entry_calls_work();
     let out = answer(&["impact", "work", "--direction", "upstream"], &snapshot);
     assert!(out.contains("rust:file:src/lib.rs"), "{out}");
     assert_eq!(last_line(&out), UNAVAILABLE, "{out}");
@@ -129,7 +123,10 @@ fn structural_impact_over_all_kinds_answers_and_says_calls_are_unavailable() {
 
 #[test]
 fn semantic_impact_ends_with_the_whole_snapshot_census() {
-    let out = answer(&["impact", "work", "--direction", "upstream"], &semantic());
+    let out = answer(
+        &["impact", "work", "--direction", "upstream"],
+        &semantic_entry_calls_work(),
+    );
     assert!(out.contains("rust:function:src/main.rs#entry"), "{out}");
     assert_eq!(last_line(&out), SEMANTIC, "{out}");
 }
@@ -145,7 +142,7 @@ fn an_empty_semantic_answer_is_no_path_in_the_observed_graph() {
             "--kinds",
             "calls",
         ],
-        &semantic(),
+        &semantic_entry_calls_work(),
     );
     assert!(out.contains("(no path in the observed graph)"), "{out}");
     assert_eq!(last_line(&out), SEMANTIC, "{out}");
@@ -153,13 +150,16 @@ fn an_empty_semantic_answer_is_no_path_in_the_observed_graph() {
 
 #[test]
 fn semantic_trace_qualifies_its_path_and_its_absence() {
-    let out = answer(&["trace", "entry", "work", "--kinds", "calls"], &semantic());
+    let out = answer(
+        &["trace", "entry", "work", "--kinds", "calls"],
+        &semantic_entry_calls_work(),
+    );
     assert!(out.contains("rust:function:src/main.rs#work"), "{out}");
     assert_eq!(last_line(&out), SEMANTIC, "{out}");
 
     let output = code(
         &["trace", "unused", "work", "--kinds", "calls"],
-        &semantic(),
+        &semantic_entry_calls_work(),
     );
     assert!(!output.status.success(), "{output:?}");
     let err = stderr(&output);
@@ -169,15 +169,15 @@ fn semantic_trace_qualifies_its_path_and_its_absence() {
 
 #[test]
 fn semantic_cycles_end_with_the_whole_snapshot_census() {
-    let out = answer(&["cycles"], &semantic());
+    let out = answer(&["cycles"], &semantic_entry_calls_work());
     assert!(out.contains("in the observed graph"), "{out}");
     assert_eq!(last_line(&out), SEMANTIC, "{out}");
 }
 
 #[test]
 fn answers_without_calls_carry_no_calls_line() {
-    let (_dir, structural) = structural();
-    for snapshot in [structural, semantic()] {
+    let (_dir, structural) = structural_entry_calls_work();
+    for snapshot in [structural, semantic_entry_calls_work()] {
         let out = answer(
             &[
                 "impact",
@@ -196,7 +196,8 @@ fn answers_without_calls_carry_no_calls_line() {
 #[test]
 fn parse_errors_appear_on_the_calls_line() {
     let mut snapshot: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(semantic()).unwrap()).unwrap();
+        serde_json::from_str(&std::fs::read_to_string(semantic_entry_calls_work()).unwrap())
+            .unwrap();
     snapshot["report"]["parse_errors"] = 2.into();
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("parse-errors.json");

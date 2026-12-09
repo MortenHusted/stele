@@ -817,17 +817,14 @@ fn nav_snapshot(
     })
 }
 
-/// What a snapshot can say about calls. Every navigation answer that can
-/// include calls prints it or refuses from it.
 enum CallEvidence<'s> {
-    /// No resolver ran: call sites were observed, none resolved.
     Structural {
         observed: usize,
         report: &'s crate::schema::Report,
     },
-    /// A resolver ran; `report.call_sites_by_category` is the whole
-    /// snapshot's census.
-    Semantic { report: &'s crate::schema::Report },
+    Semantic {
+        report: &'s crate::schema::Report,
+    },
 }
 
 impl<'s> CallEvidence<'s> {
@@ -843,7 +840,6 @@ impl<'s> CallEvidence<'s> {
         }
     }
 
-    /// Parse `--kinds`, refusing calls alone when no resolver ran.
     fn answerable_kinds(&self, list: &str) -> Result<Vec<crate::EdgeKind>> {
         let kinds = parse_kinds(list)?;
         let calls_only = !kinds.is_empty() && kinds.iter().all(|k| *k == crate::EdgeKind::Calls);
@@ -855,14 +851,13 @@ impl<'s> CallEvidence<'s> {
         Ok(kinds)
     }
 
-    /// The closing line of an answer whose kinds include calls.
-    fn line(&self, kinds: &[crate::EdgeKind]) -> Option<String> {
+    fn calls_line(&self, kinds: &[crate::EdgeKind]) -> Option<String> {
         (kinds.is_empty() || kinds.contains(&crate::EdgeKind::Calls))
             .then(|| format!("calls: {self}"))
     }
 
     fn end_answer(&self, kinds: &[crate::EdgeKind]) -> Result<()> {
-        if let Some(line) = self.line(kinds) {
+        if let Some(line) = self.calls_line(kinds) {
             outputln!("{line}");
         }
         Ok(())
@@ -903,7 +898,6 @@ fn counted(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-/// `name count` pairs joined by commas, zero counts left out, or `none`.
 fn tally<'a>(counts: impl IntoIterator<Item = (&'a str, usize)>) -> String {
     let parts: Vec<String> = counts
         .into_iter()
@@ -1058,7 +1052,7 @@ fn run_trace(
     let to_id = resolve_to_id(&g, to)?;
     let Some(path_nodes) = g.trace(&from_id, &to_id, &ks) else {
         let qualifier = evidence
-            .line(&ks)
+            .calls_line(&ks)
             .map(|line| format!("; {line}"))
             .unwrap_or_default();
         anyhow::bail!("no path from {from_id} to {to_id} in the observed graph{qualifier}");
