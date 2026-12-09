@@ -681,6 +681,7 @@ impl<'a> Walker<'a> {
     /// `textDocument/definition` positioning.
     fn call_name_with_pos(&self, node: Node) -> Option<(String, usize, Option<String>)> {
         let func = node.child_by_field_name("function")?;
+        let func = named_callee(func).unwrap_or(func);
         let path_root = (func.kind() == "scoped_identifier")
             .then(|| self.text(func))
             .flatten()
@@ -692,6 +693,19 @@ impl<'a> Walker<'a> {
         };
         self.text(name_node)
             .map(|s| (s, name_node.start_byte(), path_root))
+    }
+}
+
+/// The name a callee holds inside its parentheses and turbofish arguments:
+/// `(util::parse::<u8>)` holds `util::parse`. A closure literal holds none.
+fn named_callee(callee: Node<'_>) -> Option<Node<'_>> {
+    match callee.kind() {
+        "identifier" | "field_expression" | "scoped_identifier" => Some(callee),
+        "generic_function" => callee
+            .child_by_field_name("function")
+            .and_then(named_callee),
+        "parenthesized_expression" => callee.named_child(0).and_then(named_callee),
+        _ => None,
     }
 }
 
