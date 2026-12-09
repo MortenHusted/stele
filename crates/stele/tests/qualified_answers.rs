@@ -1,3 +1,5 @@
+#![allow(clippy::doc_markdown)] // Example tags name catalog IDs, not code.
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -104,6 +106,7 @@ fn without_symbols(snapshot: &Path) -> (tempfile::TempDir, PathBuf) {
     (dir, path)
 }
 
+/// intent: example calls_only_queries_refuse_structural exemplifies queries_qualify_absence on cli
 #[test]
 fn calls_only_queries_refuse_on_a_structural_snapshot() {
     let (_dir, snapshot) = structural_entry_calls_work();
@@ -129,6 +132,7 @@ fn calls_only_queries_refuse_on_a_structural_snapshot() {
     }
 }
 
+/// intent: example processes_refuses_structural exemplifies queries_qualify_absence on cli
 #[test]
 fn processes_refuses_on_a_structural_snapshot() {
     let (_dir, snapshot) = structural_entry_calls_work();
@@ -155,6 +159,7 @@ fn semantic_processes_end_with_the_whole_snapshot_census() {
     assert_eq!(last_line(&out), SEMANTIC, "{out}");
 }
 
+/// intent: example exploration_answers_end_with_calls_line exemplifies queries_qualify_absence on cli
 #[test]
 fn exploration_answers_end_with_the_calls_line() {
     let (_dir, structural) = structural_entry_calls_work();
@@ -177,6 +182,7 @@ fn exploration_answers_end_with_the_calls_line() {
     }
 }
 
+/// intent: example orphans_come_from_resolved_calls exemplifies queries_qualify_absence on cli
 #[test]
 fn refactor_reports_orphans_only_from_resolved_calls() {
     let (_dir, structural) = structural_entry_calls_work();
@@ -200,6 +206,7 @@ fn refactor_reports_orphans_only_from_resolved_calls() {
     assert_eq!(last_line(&out), SEMANTIC, "{out}");
 }
 
+/// intent: example structural_god_symbol_names_no_fan_out exemplifies queries_qualify_absence on cli
 #[test]
 fn a_structural_god_symbol_names_no_call_fan_out() {
     let (_dir, measured) = extracted_entry_calls_work(&["--measures"]);
@@ -246,6 +253,7 @@ fn empty_exploration_answers_end_with_the_calls_line() {
     }
 }
 
+/// intent: example context_counts_edges_by_kind exemplifies queries_qualify_absence on cli
 #[test]
 fn structural_context_counts_edges_by_kind_and_says_calls_are_unavailable() {
     let (_dir, snapshot) = structural_entry_calls_work();
@@ -262,6 +270,7 @@ fn structural_impact_over_all_kinds_answers_and_says_calls_are_unavailable() {
     assert_eq!(last_line(&out), UNAVAILABLE, "{out}");
 }
 
+/// intent: example semantic_answer_ends_with_census exemplifies queries_qualify_absence on cli
 #[test]
 fn semantic_impact_ends_with_the_whole_snapshot_census() {
     let out = answer(
@@ -272,6 +281,7 @@ fn semantic_impact_ends_with_the_whole_snapshot_census() {
     assert_eq!(last_line(&out), SEMANTIC, "{out}");
 }
 
+/// intent: example empty_answer_is_no_path_in_observed_graph exemplifies queries_qualify_absence on cli
 #[test]
 fn an_empty_semantic_answer_is_no_path_in_the_observed_graph() {
     let out = answer(
@@ -334,6 +344,7 @@ fn answers_without_calls_carry_no_calls_line() {
     }
 }
 
+/// intent: example parse_errors_on_calls_line exemplifies queries_qualify_absence on cli
 #[test]
 fn parse_errors_appear_on_the_calls_line() {
     let mut snapshot: serde_json::Value =

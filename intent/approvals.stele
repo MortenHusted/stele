@@ -486,3 +486,103 @@ approval {
   links: [readiness_reports_capabilities: "sha256:529fb374399ed49982f2feca999bd85395bd1276772a23ff34c056f49d5f0c07"]
   channels: [cli]
 }
+approval {
+  item: queries_qualify_absence
+  kind: definition
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"
+  digest_version: 1
+  links: [fails_closed: "sha256:ba97fd80fb6a6acaea0d8afa4ad4f58b2428cfeb103d74c1b0581c98d7a95cb6"]
+  text: "stele code context, impact, trace, cycles, processes, hotspots, refactor and clusters never report an absence of calls the snapshot could not see. Asked about calls alone on a structural snapshot, as processes always is, they refuse and say calls are unavailable. Otherwise they end the answer, empty or not, with whether the snapshot is structural or semantic, its call-site counts, and its parse errors when there are any. An empty impact, trace or cycles answer is no path in the observed graph, and context counts its edges by kind."
+}
+approval {
+  item: calls_only_queries_refuse_structural
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:a75da1f8c31f514930e00b8f2a68acb59d4e1fa44eb76cb36b48db17d6eefb13"
+  digest_version: 1
+  links: [queries_qualify_absence: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"]
+  channels: [cli]
+}
+approval {
+  item: processes_refuses_structural
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:c37e0cf0213193e5183f4fa782a889ad14bc2dddfe5cde03f1eede8c74179a34"
+  digest_version: 1
+  links: [queries_qualify_absence: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"]
+  channels: [cli]
+}
+approval {
+  item: exploration_answers_end_with_calls_line
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:c2b5632bfd377a744cce62640476de22364765a40ccd9087eee795a5f493a0bd"
+  digest_version: 1
+  links: [queries_qualify_absence: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"]
+  channels: [cli]
+}
+approval {
+  item: orphans_come_from_resolved_calls
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:f21263921ff96e5b2b10a9ce79a5d8f0556a506d656e55923f626255ec5d9601"
+  digest_version: 1
+  links: [queries_qualify_absence: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"]
+  channels: [cli]
+}
+approval {
+  item: structural_god_symbol_names_no_fan_out
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:1db70537fdeebf7e98ba238c1d617d75b7c3554b2613618b2610f7554a409850"
+  digest_version: 1
+  links: [queries_qualify_absence: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"]
+  channels: [cli]
+}
+approval {
+  item: context_counts_edges_by_kind
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:bc8cc2913ace1fb4df0ca5ef14f7e3d0bb51c4f5bc1947a38c4bdcae74941236"
+  digest_version: 1
+  links: [queries_qualify_absence: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"]
+  channels: [cli]
+}
+approval {
+  item: empty_answer_is_no_path_in_observed_graph
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:256c058c035199bf535445abd0f771d3b5d691c37560541ef2356cf18d128f34"
+  digest_version: 1
+  links: [queries_qualify_absence: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"]
+  channels: [cli]
+}
+approval {
+  item: semantic_answer_ends_with_census
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:b89052df916416a514450765895dee732bfebc4c93431b78fc7925df51ce651a"
+  digest_version: 1
+  links: [queries_qualify_absence: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"]
+  channels: [cli]
+}
+approval {
+  item: parse_errors_on_calls_line
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:a40b463a2720a783e2c00c05b6b1728312081cb608a0fb7e0c956d9d83ae1273"
+  digest_version: 1
+  links: [queries_qualify_absence: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"]
+  channels: [cli]
+}

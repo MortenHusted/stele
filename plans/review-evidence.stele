@@ -4,21 +4,6 @@
 plan review_evidence {
   use "../intent/catalog.stele" as intent
 
-  definition queries_qualify_absence {
-    refines: intent.fails_closed
-    realized_by: [
-      "rust:crates/codemap/src/cli.rs#run_context",
-      "rust:crates/codemap/src/cli.rs#run_impact",
-      "rust:crates/codemap/src/cli.rs#run_trace",
-      "rust:crates/codemap/src/cli.rs#run_cycles",
-      "rust:crates/codemap/src/cli.rs#run_processes",
-      "rust:crates/codemap/src/cli.rs#run_hotspots",
-      "rust:crates/codemap/src/cli.rs#run_refactor",
-      "rust:crates/codemap/src/cli.rs#run_clusters",
-    ]
-    text: "stele code context, impact, trace, cycles, processes, hotspots, refactor and clusters never report an absence of calls the snapshot could not see. Asked about calls alone on a structural snapshot, as processes always is, they refuse and say calls are unavailable. Otherwise they end the answer, empty or not, with whether the snapshot is structural or semantic, its call-site counts, and its parse errors when there are any. An empty impact, trace or cycles answer is no path in the observed graph, and context counts its edges by kind."
-  }
-
   definition answers_list_unresolved_sites {
     refines: intent.fails_closed
     realized_by: [
@@ -41,29 +26,29 @@ plan review_evidence {
   }
 
   decision refuse_calls_only_qualify_mixed {
-    governs: [queries_qualify_absence]
+    governs: [intent.queries_qualify_absence]
     text: "A query whose only edge kind is calls refuses on a structural snapshot, as stele code extract --calls required refuses without a resolver. A query over several kinds still answers from a structural snapshot and says calls are unavailable."
     rejected: "Answering a calls-only query with an unavailable line and exit 0: a reader that checks only the exit status takes it for a clean answer. Refusing every query on a structural snapshot: containment, inheritance and implementation answers are facts there and would be lost. Defaulting --calls to required: every query would start a resolver, and a machine without one could no longer ask a structural question."
   }
   decision counts_without_a_ratio {
-    governs: [queries_qualify_absence]
+    governs: [intent.queries_qualify_absence]
     text: "An answer names the snapshot as structural or semantic and carries the whole snapshot's call sites by category, labelled as whole-snapshot, in the categories the snapshot's own report uses."
     rejected: "One total of observed call sites for a structural snapshot: it disagreed with the snapshot's own categories, which split Observed from Unmapped. Calling the snapshot resolved: a snapshot whose sites are mostly Unmapped would open its line with that word. A resolved-to-total ratio: a reader takes it for recall or for the chance an answer is safe, and it is neither. Counts for the reached methods only: that is the list of unresolved sites inside them, a later change."
   }
   decision fan_counts_by_kind {
-    governs: [queries_qualify_absence]
+    governs: [intent.queries_qualify_absence]
     text: "Context prints fan-in and fan-out per edge kind."
     rejected: "One total per direction: a structural snapshot reports a method's container as fan-in 1, which reads as a caller."
   }
   decision one_call_evidence_value {
-    governs: [queries_qualify_absence]
+    governs: [intent.queries_qualify_absence]
     text: "The CLI derives one call-evidence value per snapshot, structural or semantic, each with the whole snapshot's call sites by category and its parse errors, and the four commands print or refuse from it."
     rejected: "A public type in codemap-graph: no consumer outside the CLI needs it until answers are printed as JSON. Formatting the line in each command: four copies of one rule that can drift apart. Naming skipped files: validation refuses a snapshot that skipped any, so no answer could carry one."
   }
 
   change qualify_query_answers {
     follows: [refuse_calls_only_qualify_mixed, counts_without_a_ratio, fan_counts_by_kind, one_call_evidence_value]
-    serves: [queries_qualify_absence]
+    serves: [intent.queries_qualify_absence]
     touches: [
       "rust:crates/codemap/src/cli.rs#run_context",
       "rust:crates/codemap/src/cli.rs#run_impact",
@@ -76,17 +61,18 @@ plan review_evidence {
       "rust:crates/codemap/src/cli.rs#CallEvidence",
       "crates/stele/tests/qualified_answers.rs",
     ]
+    state: done
     text: "Refuse calls-only queries on a structural snapshot, end mixed answers with the call-evidence line, word an empty impact or trace as no path in the observed graph, count context edges by kind, ask the Ruby navigation test for cycles over contains, and tell agents to pass the line on. Tests in crates/stele/tests/qualified_answers.rs hold each acceptance criterion."
   }
 
   decision processes_is_calls_only {
-    governs: [queries_qualify_absence]
+    governs: [intent.queries_qualify_absence]
     text: "stele code processes follows calls edges only, so it refuses on a structural snapshot like any calls-only query. hotspots, refactor and clusters read other edge kinds too, so they answer and end with the call-evidence line, also when the answer is empty."
     rejected: "Keeping the stderr note and the answer for processes: every function is listed as an entry point with no steps, and a reader that drops stderr takes the list for the program's entry points. Refusing hotspots, refactor and clusters on a structural snapshot: their containment, import and size signals are facts there and would be lost."
   }
 
   decision orphans_need_resolved_calls {
-    governs: [queries_qualify_absence]
+    governs: [intent.queries_qualify_absence]
     text: "refactor emits an Orphan signal only from a semantic snapshot, and words it as no resolved in-repo callers. A GodSymbol line names its call fan-out only from a semantic snapshot. Its cycle and hub signals already come only from calls edges, which a structural snapshot does not hold."
     rejected: "Keeping Orphan signals on a structural snapshot behind the calls line: each line states that a symbol has no in-repo callers, an absence the snapshot could not see; on a structural snapshot of Stele at 02b7b76 they were 3,911 of 4,386 signals. Printing call fan-out 0 on a structural GodSymbol line: the same per-line absence. Filtering them in the CLI: refactor_signals would still derive them for any other reader."
   }
@@ -94,7 +80,7 @@ plan review_evidence {
   change qualify_exploration_answers {
     after: [qualify_query_answers]
     follows: [processes_is_calls_only, orphans_need_resolved_calls, counts_without_a_ratio, one_call_evidence_value]
-    serves: [queries_qualify_absence]
+    serves: [intent.queries_qualify_absence]
     touches: [
       "rust:crates/codemap/src/cli.rs#run_processes",
       "rust:crates/codemap/src/cli.rs#run_hotspots",
@@ -111,30 +97,35 @@ plan review_evidence {
     creates: [
       "rust:crates/codemap-graph/src/analysis.rs#uncalled_callable",
     ]
+    state: done
     text: "Refuse processes on a structural snapshot and drop its stderr note, say in its help that it needs a snapshot extracted with --calls required, derive refactor's Orphan signals and GodSymbol call fan-out only from a semantic snapshot, end hotspots, refactor and clusters with the call-evidence line including their empty answers, and say in the README and the code reference that a calls-only query needs a semantic snapshot. The Ruby navigation test stops asking a structural snapshot for processes, and the closed-stdout test runs clusters in its place. Tests in crates/stele/tests/qualified_answers.rs hold each acceptance criterion."
   }
 
   change promote_qualified_answers {
     after: [qualify_exploration_answers]
-    serves: [queries_qualify_absence]
+    serves: [intent.queries_qualify_absence]
     touches: [
       "intent/facts.stele",
       "intent/approvals.stele",
       "plans/review-evidence.stele",
     ]
-    text: "Move queries_qualify_absence from this plan into intent/facts.stele under fails_closed, record the owner's approval of the statement with --by MortenHusted, and refer to it from this plan as intent.queries_qualify_absence."
+    state: done
+    text: "Move queries_qualify_absence from this plan into intent/facts.stele under fails_closed, record the owner's approval of the statement with --by MortenHusted, and refer to it from this plan as intent.queries_qualify_absence. It ships in one pull request with verify_qualified_answers: an approved definition with no example leaves intent.fails_closed unverified, and with it the done changes in plans/ruby-rails-facts.stele and plans/laravel-facts.stele that serve it."
   }
 
   change verify_qualified_answers {
     after: [promote_qualified_answers]
-    serves: [queries_qualify_absence]
+    serves: [intent.queries_qualify_absence]
     touches: [
       "crates/stele/tests/qualified_answers.rs",
       "publication/intent-mutations.json",
+      "bin/replay-intent-evidence.d/test/replay_test.rb",
       "intent/runs.stele",
       "intent/approvals.stele",
+      "plans/review-evidence.stele",
     ]
-    text: "Tag the tests in crates/stele/tests/qualified_answers.rs as examples of queries_qualify_absence on cli, give each a deliberate-break mutation, record each red on its break and green at HEAD, record the owner's approval of the examples the owner names, and mark qualify_query_answers and qualify_exploration_answers done."
+    state: done
+    text: "Tag the tests in crates/stele/tests/qualified_answers.rs as examples of queries_qualify_absence on cli, give each a deliberate-break mutation, record each red on its break and green at HEAD, record the owner's approval of the examples the owner names, and mark qualify_query_answers, qualify_exploration_answers, promote_qualified_answers and this change done."
   }
 
   decision sites_belong_to_innermost_definition {
@@ -200,7 +191,7 @@ plan review_evidence {
       "intent/approvals.stele",
       "plans/review-evidence.stele",
     ]
-    text: "Move answers_list_unresolved_sites and answers_as_json into intent/facts.stele under fails_closed, record the owner's approval of each statement the owner names with --by MortenHusted, and refer to them from this plan through intent."
+    text: "Move answers_list_unresolved_sites and answers_as_json into intent/facts.stele under fails_closed, record the owner's approval of each statement the owner names with --by MortenHusted, and refer to them from this plan through intent. It ships in one pull request with verify_review_statements, for the reason promote_qualified_answers gives."
   }
 
   change verify_review_statements {
@@ -208,9 +199,11 @@ plan review_evidence {
     serves: [answers_list_unresolved_sites, answers_as_json]
     touches: [
       "publication/intent-mutations.json",
+      "bin/replay-intent-evidence.d/test/replay_test.rb",
       "intent/runs.stele",
       "intent/approvals.stele",
+      "plans/review-evidence.stele",
     ]
-    text: "Tag the tests in crates/stele/tests/unresolved_sites.rs and crates/stele/tests/json_answers.rs as examples of their statements on cli, give each a deliberate-break mutation, record each red on its break and green at HEAD, record the owner's approval of the examples the owner names, and mark list_unresolved_sites and json_answers done."
+    text: "Tag the tests in crates/stele/tests/unresolved_sites.rs and crates/stele/tests/json_answers.rs as examples of their statements on cli, give each a deliberate-break mutation, record each red on its break and green at HEAD, record the owner's approval of the examples the owner names, and mark list_unresolved_sites, json_answers, promote_review_statements and this change done."
   }
 }

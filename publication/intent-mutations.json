@@ -2,6 +2,11 @@
   "contract": "stele-intent-mutations/v1",
   "cases": [
     {
+      "example": "calls_only_queries_refuse_structural",
+      "channel": "cli",
+      "patch": "diff --git a/crates/codemap/src/cli.rs b/crates/codemap/src/cli.rs\n--- a/crates/codemap/src/cli.rs\n+++ b/crates/codemap/src/cli.rs\n@@ -834,7 +834,7 @@ impl<'s> CallEvidence<'s> {\n \n     fn answerable_kinds(&self, list: &str) -> Result<Vec<crate::EdgeKind>> {\n         let kinds = parse_kinds(list)?;\n-        let calls_only = !kinds.is_empty() && kinds.iter().all(|k| *k == crate::EdgeKind::Calls);\n+        let calls_only = kinds.is_empty() && kinds.iter().all(|k| *k == crate::EdgeKind::Calls);\n         if calls_only && matches!(self, Self::Structural(_)) {\n             anyhow::bail!(\n                 \"calls are {self}; a snapshot extracted with --calls required holds resolved calls\"\n"
+    },
+    {
       "example": "check_equals_manual_steps",
       "channel": "cli",
       "patch": "diff --git a/crates/stele/src/check.rs b/crates/stele/src/check.rs\n--- a/crates/stele/src/check.rs\n+++ b/crates/stele/src/check.rs\n@@ -85,5 +85,5 @@ fn check(args: CheckArgs) -> Result<ExitCode> {\n     let evidence = project_evidence(&snapshot, checker, args.projection)?.evidence;\n     let report = lemmaspec::check_artifact(checker.source(), &evidence)\n         .map_err(|error| anyhow::anyhow!(\"check {}: {error}\", checker.name()))?;\n-    lemmaspec::cli::report_walk(&report, args.json).map_err(anyhow::Error::msg)\n+    lemmaspec::cli::report_walk(&report, !args.json).map_err(anyhow::Error::msg)\n }\n"
@@ -27,9 +32,24 @@
       "patch": "diff --git a/crates/lemmaspec/src/cli.rs b/crates/lemmaspec/src/cli.rs\n--- a/crates/lemmaspec/src/cli.rs\n+++ b/crates/lemmaspec/src/cli.rs\n@@ -346,7 +346,7 @@ pub fn report_walk(report: &crate::WalkReport, json: bool) -> Result<ExitCode, S\n         }\n     }\n \n-    Ok(if report.status == \"clean\" {\n+    Ok(if report.status != \"clean\" {\n         ExitCode::SUCCESS\n     } else {\n         ExitCode::from(1)\n"
     },
     {
+      "example": "context_counts_edges_by_kind",
+      "channel": "cli",
+      "patch": "diff --git a/crates/codemap/src/cli.rs b/crates/codemap/src/cli.rs\n--- a/crates/codemap/src/cli.rs\n+++ b/crates/codemap/src/cli.rs\n@@ -952,7 +952,7 @@ fn run_context(\n         for (kind, _, _) in edges {\n             *counts.entry(kind.as_str()).or_default() += 1;\n         }\n-        tally(counts)\n+        edges.len().to_string()\n     };\n     outputln!(\n         \"fan-in: {}  fan-out: {}\",\n"
+    },
+    {
       "example": "done_needs_verified_statements",
       "channel": "cli",
       "patch": "diff --git a/crates/stele-plan/src/evidence.rs b/crates/stele-plan/src/evidence.rs\n--- a/crates/stele-plan/src/evidence.rs\n+++ b/crates/stele-plan/src/evidence.rs\n@@ -187,7 +187,6 @@\n         source: format!(\"stele intent checker at {}\", standings.target),\n         identity: None,\n     };\n-    facts.add(&basis, \"standings_evaluated\", &[&standings.target]);\n     for statement in standings.verified() {\n         facts.add(&basis, \"verified\", &[statement]);\n     }\n"
+    },
+    {
+      "example": "empty_answer_is_no_path_in_observed_graph",
+      "channel": "cli",
+      "patch": "diff --git a/crates/codemap/src/cli.rs b/crates/codemap/src/cli.rs\n--- a/crates/codemap/src/cli.rs\n+++ b/crates/codemap/src/cli.rs\n@@ -1013,7 +1013,7 @@ fn run_impact(\n         }\n     }\n     if imp.is_empty() {\n-        outputln!(\"  (no path in the observed graph)\");\n+        outputln!(\"  (no transitive impact)\");\n     }\n     evidence.end_answer(&ks)\n }\n"
+    },
+    {
+      "example": "exploration_answers_end_with_calls_line",
+      "channel": "cli",
+      "patch": "diff --git a/crates/codemap/src/cli.rs b/crates/codemap/src/cli.rs\n--- a/crates/codemap/src/cli.rs\n+++ b/crates/codemap/src/cli.rs\n@@ -1439,7 +1439,7 @@ fn run_hotspots(\n             );\n         }\n     }\n-    CallEvidence::of(&snap).end_answer(&[])\n+    Ok(())\n }\n \n // One argument per command-line flag; the thresholds are the flags.\n"
     },
     {
       "example": "extraction_is_byte_identical",
@@ -92,6 +112,16 @@
       "patch": "diff --git a/crates/lemmaspec/src/artifact/validate.rs b/crates/lemmaspec/src/artifact/validate.rs\n--- a/crates/lemmaspec/src/artifact/validate.rs\n+++ b/crates/lemmaspec/src/artifact/validate.rs\n@@ -435,7 +435,7 @@ pub fn walk_parsed_artifact(artifact: &Artifact) -> Result<WalkReport, ArtifactE\n         .filter(|fact| fact.origin == \"asserted\")\n         .count();\n     let derived_count = facts.len() - asserted_count;\n-    let status = if expectations.iter().all(|expectation| expectation.satisfied) {\n+    let status = if expectations.iter().all(|expectation| expectation.satisfied) || true {\n         \"clean\"\n     } else {\n         \"incomplete\"\n"
     },
     {
+      "example": "orphans_come_from_resolved_calls",
+      "channel": "cli",
+      "patch": "diff --git a/crates/codemap-graph/src/analysis.rs b/crates/codemap-graph/src/analysis.rs\n--- a/crates/codemap-graph/src/analysis.rs\n+++ b/crates/codemap-graph/src/analysis.rs\n@@ -273,7 +273,7 @@ pub fn refactor_signals(\n                 }\n             }\n         }\n-        if resolved_calls && uncalled_callable(n, mt) {\n+        if uncalled_callable(n, mt) {\n             signals.push(RefactorSignal {\n                 kind: SignalKind::Orphan,\n                 node: id.clone(),\n"
+    },
+    {
+      "example": "parse_errors_on_calls_line",
+      "channel": "cli",
+      "patch": "diff --git a/crates/codemap/src/cli.rs b/crates/codemap/src/cli.rs\n--- a/crates/codemap/src/cli.rs\n+++ b/crates/codemap/src/cli.rs\n@@ -871,7 +871,7 @@ impl std::fmt::Display for CallEvidence<'_> {\n         write!(f, \"{snapshot} (whole-snapshot call sites: {sites}\")?;\n         if report.parse_errors > 0 {\n             let errors = counted(report.parse_errors, \"parse error\", \"parse errors\");\n-            write!(f, \"; {errors}\")?;\n+            let _ = errors;\n         }\n         f.write_str(\")\")\n     }\n"
+    },
+    {
       "example": "plan_error_exits_two",
       "channel": "cli",
       "patch": "diff --git a/crates/stele/src/plan.rs b/crates/stele/src/plan.rs\n--- a/crates/stele/src/plan.rs\n+++ b/crates/stele/src/plan.rs\n@@ -90,7 +90,7 @@ pub fn dispatch(command: PlanCommand) -> ExitCode {\n         Ok(code) => code,\n         Err(error) => {\n             eprintln!(\"stele plan: {error:#}\");\n-            ExitCode::from(2)\n+            ExitCode::from(3)\n         }\n     }\n }\n"
@@ -102,6 +132,11 @@
       "patch": "diff --git a/crates/stele/src/plan.rs b/crates/stele/src/plan.rs\n--- a/crates/stele/src/plan.rs\n+++ b/crates/stele/src/plan.rs\n@@ -189,7 +189,7 @@ fn print_order(report: &WalkReport) {\n     let mut blocked = Vec::new();\n     for fact in &report.facts {\n         match (fact.relation.as_str(), fact.args.as_slice()) {\n-            (\"ready\", [change]) => ready.push(change.clone()),\n+            (\"ready\", [_]) => {}\n             (\"blocked\", [change, earlier]) => blocked.push(format!(\"{change} (after {earlier})\")),\n             _ => {}\n         }\n"
     },
     {
+      "example": "processes_refuses_structural",
+      "channel": "cli",
+      "patch": "diff --git a/crates/codemap/src/cli.rs b/crates/codemap/src/cli.rs\n--- a/crates/codemap/src/cli.rs\n+++ b/crates/codemap/src/cli.rs\n@@ -1518,7 +1518,7 @@ fn run_processes(\n ) -> Result<()> {\n     let snap = nav_snapshot(file, path, calls, language)?;\n     let evidence = CallEvidence::of(&snap);\n-    let ks = evidence.answerable_kinds(\"calls\")?;\n+    let ks = parse_kinds(\"calls\")?;\n     let g = crate::Graph::from_snapshot(&snap);\n     let procs = crate::processes(&g, max_steps);\n     if procs.is_empty() {\n"
+    },
+    {
       "example": "readiness_reports_blockers_and_ready_checks",
       "channel": "cli",
       "patch": "diff --git a/crates/stele/src/readiness.rs b/crates/stele/src/readiness.rs\n--- a/crates/stele/src/readiness.rs\n+++ b/crates/stele/src/readiness.rs\n@@ -326,7 +326,7 @@ fn compute_capabilities(probe: &WorkspaceProbe, catalog: &CatalogProbe) -> Vec<C\n     let resolver_ready: Vec<&str> = probe\n         .languages\n         .iter()\n-        .filter(|lang| matches!(lang.resolver, ResolverStatus::Ready { .. }))\n+        .filter(|lang| !matches!(lang.resolver, ResolverStatus::Ready { .. }))\n         .map(|lang| lang.language.as_str())\n         .collect();\n     let resolver_blockers: Vec<String> = probe\n"
@@ -110,6 +145,16 @@
       "example": "readiness_reports_catalog_standings",
       "channel": "cli",
       "patch": "diff --git a/crates/stele/src/readiness.rs b/crates/stele/src/readiness.rs\n--- a/crates/stele/src/readiness.rs\n+++ b/crates/stele/src/readiness.rs\n@@ -233,7 +233,10 @@ fn inspect_standings(\n             for standing in standings.of.values() {\n                 *counts.entry(standing.clone()).or_insert(0) += 1;\n             }\n-            (Some(counts), None)\n+            {\n+                let _ = counts;\n+                (None, None)\n+            }\n         }\n         Ok(None) => (None, None),\n         Err(error) => (None, Some(format!(\"standings unverified: {error}\"))),\n"
+    },
+    {
+      "example": "semantic_answer_ends_with_census",
+      "channel": "cli",
+      "patch": "diff --git a/crates/codemap/src/cli.rs b/crates/codemap/src/cli.rs\n--- a/crates/codemap/src/cli.rs\n+++ b/crates/codemap/src/cli.rs\n@@ -1015,7 +1015,7 @@ fn run_impact(\n     if imp.is_empty() {\n         outputln!(\"  (no path in the observed graph)\");\n     }\n-    evidence.end_answer(&ks)\n+    Ok(())\n }\n \n fn run_trace(\n"
+    },
+    {
+      "example": "structural_god_symbol_names_no_fan_out",
+      "channel": "cli",
+      "patch": "diff --git a/crates/codemap-graph/src/analysis.rs b/crates/codemap-graph/src/analysis.rs\n--- a/crates/codemap-graph/src/analysis.rs\n+++ b/crates/codemap-graph/src/analysis.rs\n@@ -248,7 +248,7 @@ pub fn refactor_signals(\n         match measures.get(id.as_str()) {\n             Some(measure) => {\n                 if measure.cc > god_cc || mt.calls_out >= hub_threshold {\n-                    let detail = if resolved_calls {\n+                    let detail = if !resolved_calls {\n                         format!(\n                             \"cc {}  sloc {}  call fan-out {}\",\n                             measure.cc, measure.sloc, mt.calls_out\n"
     },
     {
       "example": "surviving_mutant_is_reported",

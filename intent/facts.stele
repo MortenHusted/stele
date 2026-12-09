@@ -31,6 +31,23 @@ catalog facts {
     ]
     text: "A check that needs verified calls exits 2 when the language's resolver is missing, rather than answering from syntax alone."
   }
+  // from plans/review-evidence.stele: query answers say what their snapshot
+  // could not see. From crates/codemap/src/cli.rs and
+  // crates/stele/tests/qualified_answers.rs.
+  definition queries_qualify_absence {
+    refines: fails_closed
+    realized_by: [
+      "rust:crates/codemap/src/cli.rs#run_context",
+      "rust:crates/codemap/src/cli.rs#run_impact",
+      "rust:crates/codemap/src/cli.rs#run_trace",
+      "rust:crates/codemap/src/cli.rs#run_cycles",
+      "rust:crates/codemap/src/cli.rs#run_processes",
+      "rust:crates/codemap/src/cli.rs#run_hotspots",
+      "rust:crates/codemap/src/cli.rs#run_refactor",
+      "rust:crates/codemap/src/cli.rs#run_clusters",
+    ]
+    text: "stele code context, impact, trace, cycles, processes, hotspots, refactor and clusters never report an absence of calls the snapshot could not see. Asked about calls alone on a structural snapshot, as processes always is, they refuse and say calls are unavailable. Otherwise they end the answer, empty or not, with whether the snapshot is structural or semantic, its call-site counts, and its parse errors when there are any. An empty impact, trace or cycles answer is no path in the observed graph, and context counts its edges by kind."
+  }
   // from `stele intro`, Check code against a shipped checker.
   intent one_step_check {
     text: "A developer checks code against a shipped checker with one command."
