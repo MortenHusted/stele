@@ -31,6 +31,18 @@
     "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261208/cpython-3.14.11%2B20261208-aarch64-apple-darwin-install_only_stripped.tar.gz"
   },
   "python_version": "3.14.11",
+  "stdlib_images": {
+    "parser": [
+      "_blake2", "_bz2", "_codecs_cn", "_codecs_hk", "_codecs_iso2022", "_codecs_jp",
+      "_codecs_kr", "_codecs_tw", "_hashlib", "_json", "_multibytecodec", "_struct",
+      "binascii", "fcntl", "grp", "unicodedata", "zlib"
+    ],
+    "native": [
+      "_bisect", "_blake2", "_bz2", "_curses", "_hashlib", "_heapq", "_interpreters", "_json",
+      "_lzma", "_posixsubprocess", "_queue", "_random", "_socket", "_struct", "_zstd",
+      "binascii", "fcntl", "grp", "math", "select", "unicodedata", "zlib"
+    ]
+  },
   "wheels": [
     {
       "name": "ast_serialize-0.11.2-cp39-abi3-macosx_11_0_arm64.whl",

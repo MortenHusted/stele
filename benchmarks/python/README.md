@@ -49,8 +49,9 @@ format's NUL terminator before logical-path validation. The prepared runtime
 retains its Python license; mypy's license
 is copied beside the compiler, and wheel notices remain with their packages.
 
-The helper hashes the entire selected cache family and the four standard
-macOS sandbox/inspection tools named in `black-operator.json`. These are
+The helper hashes the entire selected cache family, the four standard
+macOS sandbox and inspection tools, and each role's declared standard library
+extension images in `black-operator.json`. These are
 observed content pins, not execution witnesses. The guarded extractor must
 still verify the selected interpreter, loaded images, read scope and unchanged
 inputs during actual extraction.
