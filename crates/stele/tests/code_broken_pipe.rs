@@ -38,7 +38,7 @@ fn closed_stdout_finishes_code_output_without_a_panic() {
     let file = temp.path().join("snapshot.json");
     std::fs::write(&file, codemap::to_json(&snapshot).unwrap()).unwrap();
     std::fs::remove_dir_all(root).unwrap();
-    for subcommand in ["processes", "structure", "search"] {
+    for subcommand in ["clusters", "structure", "search"] {
         let mut command = Command::new(env!("CARGO_BIN_EXE_stele"));
         command.args(["code", subcommand]);
         if subcommand == "search" {
