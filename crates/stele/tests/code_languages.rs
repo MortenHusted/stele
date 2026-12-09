@@ -93,7 +93,7 @@ fn ruby_path_navigation_selects_ruby() {
     for args in [
         vec!["impact", "Sample", "--kinds", "contains"],
         vec!["trace", "Sample", "added", "--kinds", "contains"],
-        vec!["cycles"],
+        vec!["cycles", "--kinds", "contains"],
         vec!["refactor", "--diff-base", "HEAD~1", "--diff-head", "HEAD"],
         vec!["clusters"],
         vec!["processes"],

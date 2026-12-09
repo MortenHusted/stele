@@ -817,6 +817,82 @@ fn nav_snapshot(
     })
 }
 
+enum CallEvidence<'s> {
+    Structural(&'s crate::schema::Report),
+    Semantic(&'s crate::schema::Report),
+}
+
+impl<'s> CallEvidence<'s> {
+    fn of(snapshot: &'s crate::Snapshot) -> Self {
+        if snapshot.identity.is_semantic() {
+            Self::Semantic(&snapshot.report)
+        } else {
+            Self::Structural(&snapshot.report)
+        }
+    }
+
+    fn answerable_kinds(&self, list: &str) -> Result<Vec<crate::EdgeKind>> {
+        let kinds = parse_kinds(list)?;
+        let calls_only = !kinds.is_empty() && kinds.iter().all(|k| *k == crate::EdgeKind::Calls);
+        if calls_only && matches!(self, Self::Structural(_)) {
+            anyhow::bail!(
+                "calls are {self}; a snapshot extracted with --calls required holds resolved calls"
+            );
+        }
+        Ok(kinds)
+    }
+
+    fn calls_line(&self, kinds: &[crate::EdgeKind]) -> Option<String> {
+        (kinds.is_empty() || kinds.contains(&crate::EdgeKind::Calls))
+            .then(|| format!("calls: {self}"))
+    }
+
+    fn end_answer(&self, kinds: &[crate::EdgeKind]) -> Result<()> {
+        if let Some(line) = self.calls_line(kinds) {
+            outputln!("{line}");
+        }
+        Ok(())
+    }
+}
+
+impl std::fmt::Display for CallEvidence<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (snapshot, report) = match self {
+            Self::Structural(report) => ("unavailable in a structural snapshot", report),
+            Self::Semantic(report) => ("semantic snapshot", report),
+        };
+        let sites = tally(
+            report
+                .call_sites_by_category
+                .iter()
+                .map(|(category, n)| (category.as_str(), *n)),
+        );
+        write!(f, "{snapshot} (whole-snapshot call sites: {sites}")?;
+        if report.parse_errors > 0 {
+            let errors = counted(report.parse_errors, "parse error", "parse errors");
+            write!(f, "; {errors}")?;
+        }
+        f.write_str(")")
+    }
+}
+
+fn counted(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+fn tally<'a>(counts: impl IntoIterator<Item = (&'a str, usize)>) -> String {
+    let parts: Vec<String> = counts
+        .into_iter()
+        .filter(|(_, n)| *n > 0)
+        .map(|(name, n)| format!("{name} {n}"))
+        .collect();
+    if parts.is_empty() {
+        "none".to_string()
+    } else {
+        parts.join(", ")
+    }
+}
+
 /// Parse a comma-list of edge kinds (e.g. "calls,imports") into a Vec. Empty
 /// string means "all kinds".
 fn parse_kinds(s: &str) -> Result<Vec<crate::EdgeKind>> {
@@ -870,7 +946,18 @@ fn run_context(
     if let Some(c) = &ctx.container {
         outputln!("contained by: {c}");
     }
-    outputln!("fan-in: {}  fan-out: {}", ctx.fan_in, ctx.fan_out);
+    let by_kind = |edges: &[(String, String, String)]| {
+        let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+        for (kind, _, _) in edges {
+            *counts.entry(kind.as_str()).or_default() += 1;
+        }
+        tally(counts)
+    };
+    outputln!(
+        "fan-in: {}  fan-out: {}",
+        by_kind(&ctx.incoming),
+        by_kind(&ctx.outgoing)
+    );
     if !ctx.incoming.is_empty() {
         outputln!("incoming:");
         for (k, from, rel) in &ctx.incoming {
@@ -883,7 +970,7 @@ fn run_context(
             outputln!("  {k:<10} -> {to}  [{rel}]");
         }
     }
-    Ok(())
+    CallEvidence::of(&snap).end_answer(&[])
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -898,13 +985,14 @@ fn run_impact(
     language: LanguageArg,
 ) -> Result<()> {
     let snap = nav_snapshot(file, path, calls, language)?;
+    let evidence = CallEvidence::of(&snap);
+    let ks = evidence.answerable_kinds(kinds)?;
     let g = crate::Graph::from_snapshot(&snap);
     let id = resolve_to_id(&g, query)?;
     let dir = match direction {
         "upstream" => crate::Direction::Upstream,
         _ => crate::Direction::Downstream,
     };
-    let ks = parse_kinds(kinds)?;
     let label = if ks.is_empty() {
         "all kinds".to_string()
     } else {
@@ -924,9 +1012,9 @@ fn run_impact(
         }
     }
     if imp.is_empty() {
-        outputln!("  (no transitive impact)");
+        outputln!("  (no path in the observed graph)");
     }
-    Ok(())
+    evidence.end_answer(&ks)
 }
 
 fn run_trace(
@@ -939,23 +1027,24 @@ fn run_trace(
     language: LanguageArg,
 ) -> Result<()> {
     let snap = nav_snapshot(file, path, calls, language)?;
+    let evidence = CallEvidence::of(&snap);
+    let ks = evidence.answerable_kinds(kinds)?;
     let g = crate::Graph::from_snapshot(&snap);
     let from_id = resolve_to_id(&g, from)?;
     let to_id = resolve_to_id(&g, to)?;
-    let ks = parse_kinds(kinds)?;
-    match g.trace(&from_id, &to_id, &ks) {
-        Some(path_nodes) => {
-            outputln!("trace ({} hops):", path_nodes.len().saturating_sub(1));
-            for (i, n) in path_nodes.iter().enumerate() {
-                let arrow = if i == 0 { "" } else { " -> " };
-                outputln!("{arrow}{n}");
-            }
-        }
-        None => {
-            anyhow::bail!("no path from {from_id} to {to_id}");
-        }
+    let Some(path_nodes) = g.trace(&from_id, &to_id, &ks) else {
+        let qualifier = evidence
+            .calls_line(&ks)
+            .map(|line| format!("; {line}"))
+            .unwrap_or_default();
+        anyhow::bail!("no path from {from_id} to {to_id} in the observed graph{qualifier}");
+    };
+    outputln!("trace ({} hops):", path_nodes.len().saturating_sub(1));
+    for (i, n) in path_nodes.iter().enumerate() {
+        let arrow = if i == 0 { "" } else { " -> " };
+        outputln!("{arrow}{n}");
     }
-    Ok(())
+    evidence.end_answer(&ks)
 }
 
 fn run_search(
@@ -1030,28 +1119,26 @@ fn run_cycles(
     language: LanguageArg,
 ) -> Result<()> {
     let snap = nav_snapshot(file, path, calls, language)?;
+    let evidence = CallEvidence::of(&snap);
+    let ks = evidence.answerable_kinds(kinds)?;
     let g = crate::Graph::from_snapshot(&snap);
-    let ks = parse_kinds(kinds)?;
     let cyc = g.cycles(&ks);
+    let over = if ks.is_empty() { "all" } else { kinds };
     if cyc.is_empty() {
+        outputln!("no cycles over [{over}] in the observed graph");
+    } else {
         outputln!(
-            "no cycles over [{}]",
-            if ks.is_empty() { "all" } else { &kinds }
+            "{} cycle(s) over [{over}] (refactor candidates):",
+            cyc.len()
         );
-        return Ok(());
-    }
-    outputln!(
-        "{} cycle(s) over [{}] (refactor candidates):",
-        cyc.len(),
-        if ks.is_empty() { "all" } else { &kinds }
-    );
-    for (i, comp) in cyc.iter().enumerate() {
-        outputln!("  cycle {} ({} nodes):", i + 1, comp.len());
-        for n in comp {
-            outputln!("    {n}");
+        for (i, comp) in cyc.iter().enumerate() {
+            outputln!("  cycle {} ({} nodes):", i + 1, comp.len());
+            for n in comp {
+                outputln!("    {n}");
+            }
         }
     }
-    Ok(())
+    evidence.end_answer(&ks)
 }
 
 fn run_diff(
