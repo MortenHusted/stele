@@ -178,7 +178,8 @@ class ReleaseNoticesTest < Minitest::Test
     path = '/stele/builder/.rustup/toolchains/test/lib/rustlib/src/rust/library/core.rs'
     literals = ':method:/vendor/'
     package.send(:check_paths!, (literals + path).b, [])
-    [literals + '/unexpected' + path, '/unexpected' + literals + path].each do |physical|
+    package.send(:check_paths!, (literals + 'NulError' + path).b, [])
+    [literals + '/unexpected' + path, '/unexpected' + literals + path, literals + 'NulError/unexpected' + path].each do |physical|
       assert_raises(ArgumentError) { package.send(:check_paths!, physical.b, []) }
     end
     assert_raises(ArgumentError) { package.send(:check_paths!, (literals + path).b, ['/vendor/']) }
