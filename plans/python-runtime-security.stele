@@ -12,4 +12,15 @@ plan python_runtime_security {
     touches: ["benchmarks/python/black-operator.json", "benchmarks/python/black.json", "bin/prepare-black-operator.d/preparation.rb", "crates/codemap/src/python_profile.rs", "crates/codemap/src/python_parser.rs", "toolchain/python/native_bootstrap.py", "toolchain/python/parser_bootstrap.py", "toolchain/python/probe.py"]
     text: "The closed operator verifies the patched CPython runtime at extraction. The frozen Black source and native semantic oracle pass with identical accepted labels across independently prepared checkouts."
   }
+  decision accelerate_darwin_pin_verification {
+    governs: [intent.answers_from_facts]
+    text: "Enable the existing RustCrypto ARM64 SHA-256 backend on macOS. Continue verifying every pinned file with the same digest, process deadline, and verification order."
+    rejected: "Relax the process deadline or skip rehashing shared cache files to make the corpus fit."
+  }
+  change verify_runtime_pins_with_hardware_sha {
+    follows: [accelerate_darwin_pin_verification]
+    serves: [intent.answers_from_facts]
+    touches: ["crates/codemap/Cargo.toml", "Cargo.lock"]
+    text: "The patched Python operator completes the frozen Black gate under the existing process deadline."
+  }
 }
