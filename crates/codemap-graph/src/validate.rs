@@ -1671,7 +1671,7 @@ fn validate_tool_identity(snapshot: &Snapshot, errors: &mut Vec<String>) {
             }
         }
         Language::Python => {
-            if tools.python.as_deref() != Some("3.14.7")
+            if !tools.has_python_snapshot_parser()
                 || !tools.tree_sitter.is_empty()
                 || !tools.ruby_parser.is_empty()
             {

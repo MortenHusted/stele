@@ -6,8 +6,8 @@ from pathlib import Path
 import runpy
 import sys
 
-if sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 7):
-    raise ValueError("require exact CPython 3.14.7")
+if sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 11):
+    raise ValueError("require exact CPython 3.14.11")
 probe, request_path, root = sys.argv[1:]
 parse = runpy.run_path(probe)["parse_file"]
 request = json.loads(Path(request_path).read_text())

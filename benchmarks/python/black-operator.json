@@ -25,12 +25,12 @@
   },
   "platform": "darwin-arm64",
   "python_archive": {
-    "interpreter_sha256": "ab15cbe78b02b5fc939765827e0b1c2dc3668def22c6952f06a369bfbde01163",
-    "name": "cpython-3.14.7+20260807-aarch64-apple-darwin-install_only_stripped.tar.gz",
-    "sha256": "532645be202d3df8510ab318ca5faed92060a694c8327144e14fa81f31af0f6d",
-    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260807/cpython-3.14.7%2B20260807-aarch64-apple-darwin-install_only_stripped.tar.gz"
+    "interpreter_sha256": "82a87c434a507d6cc2d89a32a8526c23a00ad042d28a0d771c48a8e4bbf3e97f",
+    "name": "cpython-3.14.11+20261208-aarch64-apple-darwin-install_only_stripped.tar.gz",
+    "sha256": "a69f847675d178c7569555ba9d5972eacbc35c537a9dae8cfe659aace7bff657",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261208/cpython-3.14.11%2B20261208-aarch64-apple-darwin-install_only_stripped.tar.gz"
   },
-  "python_version": "3.14.7",
+  "python_version": "3.14.11",
   "wheels": [
     {
       "name": "ast_serialize-0.11.2-cp39-abi3-macosx_11_0_arm64.whl",

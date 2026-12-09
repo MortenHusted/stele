@@ -357,7 +357,7 @@ fn validate_ready(
     helpers: &BTreeMap<&str, String>,
 ) -> Result<()> {
     ensure!(
-        report.version == [3, 14, 7]
+        report.version == [3, 14, 11]
             && report.compiler == "2.3.1"
             && ["mypyc.codegen.emitmodule", "librt.base64", "librt.internal"]
                 .iter()
@@ -390,7 +390,7 @@ mod tests {
         };
         let helpers = BTreeMap::from([("native_binding.py", "1".repeat(64))]);
         let mut report = Ready {
-            version: [3, 14, 7],
+            version: [3, 14, 11],
             compiler: "2.3.1".to_owned(),
             origins: ["mypyc.codegen.emitmodule", "librt.base64", "librt.internal"]
                 .into_iter()

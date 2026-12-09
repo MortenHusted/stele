@@ -2,7 +2,7 @@
 
 This is an isolated parser and compiler-scope experiment, not a Python adapter
 or a producer of canonical calls. It requires an explicitly selected CPython
-3.14.7 interpreter outside the source checkout.
+3.14.11 interpreter outside the source checkout.
 
 Run the tests with that interpreter's absolute path:
 
@@ -266,7 +266,7 @@ do not establish complete compiler read closure.
 
 `python_parser::parse_sources` accepts a `ParserConfig` containing runtime-only
 operator roots, a complete input manifest, and a pinned runtime manifest. It
-requires macOS arm64 and exact CPython 3.14.7. It supplies normalized `.py`
+requires macOS arm64 and exact CPython 3.14.11. It supplies normalized `.py`
 source paths and original bytes as data; `.pyi` inputs and compiler roots are
 refused. The API returns parser witnesses and a `python-parser-profile/1`
 identity, without creating a snapshot or admitting call targets.

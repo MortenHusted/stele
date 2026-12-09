@@ -531,6 +531,10 @@ mod source_tests {
     #[test]
     fn declared_inputs_preserve_census_without_implementation_nodes() {
         let (snapshot, labels) = declaration_projection();
+        let mut historical = snapshot.clone();
+        historical.identity.tools.python = Some("3.14.7".to_owned());
+        historical.identity.snapshot_id = historical.identity.compute_snapshot_id();
+        crate::validate(&historical).unwrap();
         let path = labels["declarations"][0].as_str().unwrap();
         let mut kinds: Vec<_> = snapshot
             .nodes

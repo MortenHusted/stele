@@ -367,9 +367,13 @@ impl RustAnalyzerPolicy {
 }
 
 impl ToolVersions {
+    pub(crate) fn has_python_snapshot_parser(&self) -> bool {
+        matches!(self.python.as_deref(), Some("3.14.7" | "3.14.11"))
+    }
+
     pub fn syntax_python() -> Self {
         Self {
-            python: Some("3.14.7".to_owned()),
+            python: Some("3.14.11".to_owned()),
             ..Self::default()
         }
     }
@@ -1602,7 +1606,7 @@ impl SnapshotIdentity {
             Language::Python => self.python.as_ref().is_some_and(|inputs| {
                 inputs.is_valid()
                     && inputs.native.is_some()
-                    && self.tools.python.as_deref() == Some("3.14.7")
+                    && self.tools.has_python_snapshot_parser()
                     && self.tools.mypyc.as_deref() == Some("2.3.1")
             }),
         }

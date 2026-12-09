@@ -177,7 +177,7 @@ impl NativeProfile {
             execution_profile: "mypyc-native/single-unit/2.3.1",
             extractor_version: env!("CARGO_PKG_VERSION"),
             platform: "darwin-arm64",
-            python_version: [3, 14, 7],
+            python_version: [3, 14, 11],
             compiler_version: "2.3.1",
             operator_fingerprint: operator_fingerprint.to_owned(),
             runtime_fingerprint: runtime_fingerprint.to_owned(),

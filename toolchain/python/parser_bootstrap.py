@@ -17,9 +17,9 @@ def publish(path, data):
     pending.replace(path)
 
 
-if (sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 7)
+if (sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 11)
         or not sys.flags.isolated or not sys.flags.no_site or not sys.dont_write_bytecode):
-    raise ValueError("exact isolated CPython 3.14.7 required")
+    raise ValueError("exact isolated CPython 3.14.11 required")
 config = json.loads(Path(sys.argv[1]).read_bytes())
 runtime = Path(config["runtime"])
 if Path(sys.executable) != runtime / "bin/python3.14" or Path(sys.prefix) != runtime:
@@ -122,7 +122,7 @@ if (not isinstance(declarations, list) or any(not isinstance(path, str) for path
     raise ValueError("explicit unique declaration inputs required")
 if any(not file["path"].endswith(".py") and file["path"] not in declarations for file in files):
     raise ValueError("parser source inventory excludes unselected declaration inputs")
-result = {"contract": "codemap-python-source-census/v2", "version": "3.14.7",
+result = {"contract": "codemap-python-source-census/v2", "version": "3.14.11",
           "status": "Parser and scope witnesses only; no target or admission claims",
           "files": [probe.parse_file(file, structural=True) for file in sorted(files, key=lambda value: value["path"])]}
 if (before != origins() or sys.modules.keys() != modules.keys()

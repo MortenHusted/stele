@@ -323,7 +323,7 @@ fn parse_inputs(
     } else {
         "original-py-and-selected-pyi-bytes/8MiB-file/32MiB-request/1"
     };
-    let identity = json!({"contract":"python-parser-profile/1","python_version":[3,14,7],"platform":"darwin-arm64","extractor_version":env!("CARGO_PKG_VERSION"),"operator_fingerprint":operator.fingerprint(),"runtime_fingerprint":runtime.fingerprint(),"helper_pins":helper_pins,"sources":pins,"policies":{"guard":crate::python_inputs::GUARD_POLICY,"materialization":crate::python_inputs::MATERIALIZATION_POLICY,"parser":"isolated-cpython/frozen-codecs/source-syntax-warnings-disabled/2","source":source_policy,"result":"source-census/json-depth-128/32MiB/1","process":"owned-group/wnowait/180s/1","images":"darwin-dyld-before-after/1"}});
+    let identity = json!({"contract":"python-parser-profile/1","python_version":[3,14,11],"platform":"darwin-arm64","extractor_version":env!("CARGO_PKG_VERSION"),"operator_fingerprint":operator.fingerprint(),"runtime_fingerprint":runtime.fingerprint(),"helper_pins":helper_pins,"sources":pins,"policies":{"guard":crate::python_inputs::GUARD_POLICY,"materialization":crate::python_inputs::MATERIALIZATION_POLICY,"parser":"isolated-cpython/frozen-codecs/source-syntax-warnings-disabled/2","source":source_policy,"result":"source-census/json-depth-128/32MiB/1","process":"owned-group/wnowait/180s/1","images":"darwin-dyld-before-after/1"}});
     let fingerprint = sha256_hex(&serde_json::to_vec(&identity)?);
     Ok(ParsedSources {
         files: census.files,
@@ -400,7 +400,7 @@ fn validate_ready(
 ) -> Result<()> {
     ensure!(
         report.contract == "python-parser-ready/1"
-            && report.version == [3, 14, 7]
+            && report.version == [3, 14, 11]
             && report.origins.contains_key("probe")
             && report.origins.contains_key("encodings.latin_1"),
         "invalid Python parser ready report"
@@ -422,7 +422,7 @@ fn validate_ready(
 fn validate_census(census: &Census, sources: &BTreeMap<String, Vec<u8>>) -> Result<()> {
     ensure!(
         census.contract == "codemap-python-source-census/v2"
-            && census.version == "3.14.7"
+            && census.version == "3.14.11"
             && census.status == "Parser and scope witnesses only; no target or admission claims",
         "invalid Python parser census contract"
     );

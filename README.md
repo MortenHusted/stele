@@ -690,7 +690,7 @@ unsupported. Native snapshots admit calls only after an owned compiler query
 and independent CPython census agree on complete original call and definition
 witnesses. Python is accepted within this compiled-call regime;
 a native input descriptor alone does not prove an execution. The accepted
-runtime/compiler profile uses captured CPython 3.14.7 and mypyc 2.3.1 on Darwin
+runtime/compiler profile uses captured CPython 3.14.11 and mypyc 2.3.1 on Darwin
 arm64. Ordinary CPython call bindings remain unsupported.
 
 The CLI uses the same explicit configuration for Python syntax extraction and

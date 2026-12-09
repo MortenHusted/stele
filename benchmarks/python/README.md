@@ -19,7 +19,7 @@ required by the existing benchmark bridge.
 
 ## Closed operator preparation
 
-`black-operator.json` pins the public CPython 3.14.7 archive, mypy 2.3.1 Git
+`black-operator.json` pins the public CPython 3.14.11 archive, mypy 2.3.1 Git
 commit and five dependency wheels for macOS arm64. Download the archive and
 wheels from its recorded URLs into local input directories. Check out the
 declared mypy commit with origin `https://github.com/python/mypy.git`.
@@ -64,7 +64,7 @@ has no network operations; downloads happen explicitly before it runs.
 ## Source preparation and benchmark
 
 Prepare a clean checkout at `original_commit`, then use the prepared operator's
-CPython 3.14.7 interpreter from Stele:
+CPython 3.14.11 interpreter from Stele:
 
 ```sh
 bin/prepare-black --repo /local/black --python /local/new-operator/runtime/bin/python3.14 --out /local/new-black-inputs

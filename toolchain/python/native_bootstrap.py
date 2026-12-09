@@ -16,9 +16,9 @@ def publish(path, data):
     pending.write_bytes(data)
     pending.replace(path)
 
-if (sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 7)
+if (sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 11)
         or not sys.flags.isolated or not sys.flags.no_site or not sys.dont_write_bytecode):
-    raise ValueError("exact isolated CPython 3.14.7 required")
+    raise ValueError("exact isolated CPython 3.14.11 required")
 config = json.loads(Path(sys.argv[1]).read_bytes())
 runtime = Path(config["runtime"])
 compiler = Path(config["compiler"])
