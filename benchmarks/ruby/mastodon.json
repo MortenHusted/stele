@@ -19,7 +19,7 @@
   },
   "tool_lock": {
     "path": "toolchain/ruby/Gemfile.lock",
-    "sha256": "5ed337ecf9e83740c13b045e0da9e288989220fda1fed0c06fc94043e3cb0ee1"
+    "sha256": "4039302d35c538ddaf2493277ce577dd7be4972cdf0d4534923f1c1f2737faef"
   },
   "bundle_environment": "CODEMAP_RUBY_TOOL_BUNDLE",
   "bundle_entrypoint": "Gemfile",
@@ -59,7 +59,7 @@
     },
     {
       "test_target": "ruby_absolute_classes",
-      "test_name": "ruby_lsp_0_26_10_omits_implicit_calls_in_nested_absolute_bodies"
+      "test_name": "ruby_lsp_0_26_11_omits_implicit_calls_in_nested_absolute_bodies"
     },
     {
       "test_target": "ruby_templates",
@@ -67,8 +67,8 @@
     }
   ],
   "tool_versions": {
-    "ruby_lsp": "0.26.10",
+    "ruby_lsp": "0.26.11",
     "ruby": "ruby 4.0.10 ",
-    "rbs": "rbs 4.1.2"
+    "rbs": "rbs 4.2.0"
   }
 }
