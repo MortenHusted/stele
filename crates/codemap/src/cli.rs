@@ -891,16 +891,9 @@ impl std::fmt::Display for CallEvidence<'_> {
                 report
             }
         };
-        let gaps: Vec<String> = [
-            (report.files_skipped, "file skipped", "files skipped"),
-            (report.parse_errors, "parse error", "parse errors"),
-        ]
-        .into_iter()
-        .filter(|(n, _, _)| *n > 0)
-        .map(|(n, one, many)| counted(n, one, many))
-        .collect();
-        if !gaps.is_empty() {
-            write!(f, "; {}", gaps.join(", "))?;
+        if report.parse_errors > 0 {
+            let errors = counted(report.parse_errors, "parse error", "parse errors");
+            write!(f, "; {errors}")?;
         }
         f.write_str(")")
     }
@@ -1625,24 +1618,6 @@ fn print_report(s: &crate::Snapshot) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    // Validation rejects a snapshot with skipped files, so no binary run can
-    // reach this wording.
-    #[test]
-    fn call_evidence_names_skipped_files_beside_parse_errors() {
-        let report = crate::schema::Report {
-            files_skipped: 2,
-            parse_errors: 1,
-            ..Default::default()
-        };
-        let line = CallEvidence::Semantic { report: &report }
-            .line(&[])
-            .unwrap();
-        assert!(
-            line.ends_with("; 2 files skipped, 1 parse error)"),
-            "{line}"
-        );
-    }
 
     #[test]
     fn cpp_profile_requires_explicit_cpp_semantic_mode() {

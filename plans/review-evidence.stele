@@ -12,7 +12,7 @@ plan review_evidence {
       "rust:crates/codemap/src/cli.rs#run_trace",
       "rust:crates/codemap/src/cli.rs#run_cycles",
     ]
-    text: "stele code context, impact, trace and cycles never report an absence of calls the snapshot could not see. Asked about calls alone on a structural snapshot, they refuse and say calls are unavailable. Asked about calls among other kinds, they end the answer with whether the snapshot is structural or semantic, its call-site counts, and its skipped files and parse errors when there are any. An empty answer is no path in the observed graph, and context counts its edges by kind."
+    text: "stele code context, impact, trace and cycles never report an absence of calls the snapshot could not see. Asked about calls alone on a structural snapshot, they refuse and say calls are unavailable. Asked about calls among other kinds, they end the answer with whether the snapshot is structural or semantic, its call-site counts, and its parse errors when there are any. An empty answer is no path in the observed graph, and context counts its edges by kind."
   }
 
   decision refuse_calls_only_qualify_mixed {
@@ -32,8 +32,8 @@ plan review_evidence {
   }
   decision one_call_evidence_value {
     governs: [queries_qualify_absence]
-    text: "The CLI derives one call-evidence value per snapshot, structural with its observed count or semantic with its counts by category, plus skipped files and parse errors, and the four commands print or refuse from it."
-    rejected: "A public type in codemap-graph: no consumer outside the CLI needs it until answers are printed as JSON. Formatting the line in each command: four copies of one rule that can drift apart."
+    text: "The CLI derives one call-evidence value per snapshot, structural with its observed count or semantic with its counts by category, plus parse errors, and the four commands print or refuse from it."
+    rejected: "A public type in codemap-graph: no consumer outside the CLI needs it until answers are printed as JSON. Formatting the line in each command: four copies of one rule that can drift apart. Naming skipped files: validation refuses a snapshot that skipped any, so no answer could carry one."
   }
 
   change qualify_query_answers {
