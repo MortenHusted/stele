@@ -1,8 +1,7 @@
 {
     "require": {
-        "phpactor/phpactor": "2025.12.21.1"
+        "phpactor/phpactor": "2026.11.22.0"
     },
-    "require-dev": {},
     "config": {
         "platform": {
             "php": "8.5.10"
