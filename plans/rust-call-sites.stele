@@ -45,8 +45,10 @@ plan rust_call_sites {
     serves: [rust_sites_say_why]
     touches: [
       "crates/codemap/src/rust_syntax.rs",
-      "crates/codemap/tests/semantic_calls.rs",
       "benchmarks/rust/ripgrep.json",
+    ]
+    creates: [
+      "crates/codemap/tests/rust_called_names.rs",
     ]
     text: "Ask rust-analyzer at the called name for a turbofish callee, a parenthesised callee and a path-qualified macro, and stop recording the predicate inside cfg!(..) as a call. On Stele at ab19570, 301 queries asked at the wrong token: 161 became Unmapped, 117 ExternalCrate, 15 StandardLibrary and 8 Resolved. Show each shape red then green in the regression fixture and re-run the ripgrep gate."
   }
