@@ -14,8 +14,8 @@ plan compatible_dependencies {
   change refresh_resolved_crates {
     serves: [intent.answers_from_facts]
     follows: [upgrade_compatible_rust]
-    touches: ["Cargo.lock", "crates/codemap/Cargo.toml", "crates/codemap-graph/src/schema.rs", "crates/stele/Cargo.toml", "crates/codemap/tests/fixtures/calls_cargo/Cargo.lock"]
-    text: "Given the refreshed lock, RustSec is clean and the repository's Rust and workspace CI checks pass."
+    touches: ["Cargo.lock", "crates/codemap/Cargo.toml", "crates/codemap-graph/src/schema.rs", "crates/stele/Cargo.toml", "crates/codemap/tests/fixtures/calls_cargo/Cargo.lock", "publication/dependency-notices.json"]
+    text: "Given the refreshed lock, RustSec is clean, the release inventory matches the exact crate archives and their notices, and the repository's Rust and workspace CI checks pass."
   }
   change refresh_phpactor {
     serves: [intent.fails_closed]
