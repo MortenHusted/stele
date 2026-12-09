@@ -87,8 +87,8 @@ plan review_evidence {
 
   decision orphans_need_resolved_calls {
     governs: [queries_qualify_absence]
-    text: "refactor emits an Orphan signal only from a semantic snapshot, and words it as no resolved in-repo callers. Its cycle and hub signals already come only from calls edges, which a structural snapshot does not hold."
-    rejected: "Keeping Orphan signals on a structural snapshot behind the calls line: each line states that a symbol has no in-repo callers, an absence the snapshot could not see; on a structural snapshot of Stele they were 3,916 of 4,391 signals. Filtering them in the CLI: refactor_signals would still derive them for any other reader."
+    text: "refactor emits an Orphan signal only from a semantic snapshot, and words it as no resolved in-repo callers. A GodSymbol line names its call fan-out only from a semantic snapshot. Its cycle and hub signals already come only from calls edges, which a structural snapshot does not hold."
+    rejected: "Keeping Orphan signals on a structural snapshot behind the calls line: each line states that a symbol has no in-repo callers, an absence the snapshot could not see; on a structural snapshot of Stele at 02b7b76 they were 3,911 of 4,386 signals. Printing call fan-out 0 on a structural GodSymbol line: the same per-line absence. Filtering them in the CLI: refactor_signals would still derive them for any other reader."
   }
 
   change qualify_exploration_answers {
@@ -111,7 +111,7 @@ plan review_evidence {
     creates: [
       "rust:crates/codemap-graph/src/analysis.rs#uncalled_callable",
     ]
-    text: "Refuse processes on a structural snapshot and drop its stderr note, derive refactor's Orphan signals only from a semantic snapshot, end hotspots, refactor and clusters with the call-evidence line including their empty answers, and say in the README and the code reference that a calls-only query needs a semantic snapshot. The Ruby navigation test stops asking a structural snapshot for processes, and the closed-stdout test runs clusters in its place. Tests in crates/stele/tests/qualified_answers.rs hold each acceptance criterion."
+    text: "Refuse processes on a structural snapshot and drop its stderr note, say in its help that it needs a snapshot extracted with --calls required, derive refactor's Orphan signals and GodSymbol call fan-out only from a semantic snapshot, end hotspots, refactor and clusters with the call-evidence line including their empty answers, and say in the README and the code reference that a calls-only query needs a semantic snapshot. The Ruby navigation test stops asking a structural snapshot for processes, and the closed-stdout test runs clusters in its place. Tests in crates/stele/tests/qualified_answers.rs hold each acceptance criterion."
   }
 
   change promote_qualified_answers {
