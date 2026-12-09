@@ -107,7 +107,7 @@ plan review_evidence {
       "intent/approvals.stele",
       "plans/review-evidence.stele",
     ]
-    text: "Move queries_qualify_absence from this plan into intent/facts.stele under fails_closed, record the owner's approval of the statement with --by MortenHusted, and refer to it from this plan as intent.queries_qualify_absence."
+    text: "Move queries_qualify_absence from this plan into intent/facts.stele under fails_closed, record the owner's approval of the statement with --by MortenHusted, and refer to it from this plan as intent.queries_qualify_absence. It ships in one pull request with verify_qualified_answers: an approved definition with no example leaves intent.fails_closed unverified, and with it the done changes in plans/ruby-rails-facts.stele and plans/laravel-facts.stele that serve it."
   }
 
   change verify_qualified_answers {
@@ -116,10 +116,12 @@ plan review_evidence {
     touches: [
       "crates/stele/tests/qualified_answers.rs",
       "publication/intent-mutations.json",
+      "bin/replay-intent-evidence.d/test/replay_test.rb",
       "intent/runs.stele",
       "intent/approvals.stele",
+      "plans/review-evidence.stele",
     ]
-    text: "Tag the tests in crates/stele/tests/qualified_answers.rs as examples of queries_qualify_absence on cli, give each a deliberate-break mutation, record each red on its break and green at HEAD, record the owner's approval of the examples the owner names, and mark qualify_query_answers and qualify_exploration_answers done."
+    text: "Tag the tests in crates/stele/tests/qualified_answers.rs as examples of queries_qualify_absence on cli, give each a deliberate-break mutation, record each red on its break and green at HEAD, record the owner's approval of the examples the owner names, and mark qualify_query_answers, qualify_exploration_answers, promote_qualified_answers and this change done."
   }
 
   decision sites_belong_to_innermost_definition {
@@ -185,7 +187,7 @@ plan review_evidence {
       "intent/approvals.stele",
       "plans/review-evidence.stele",
     ]
-    text: "Move answers_list_unresolved_sites and answers_as_json into intent/facts.stele under fails_closed, record the owner's approval of each statement the owner names with --by MortenHusted, and refer to them from this plan through intent."
+    text: "Move answers_list_unresolved_sites and answers_as_json into intent/facts.stele under fails_closed, record the owner's approval of each statement the owner names with --by MortenHusted, and refer to them from this plan through intent. It ships in one pull request with verify_review_statements, for the reason promote_qualified_answers gives."
   }
 
   change verify_review_statements {
@@ -193,9 +195,11 @@ plan review_evidence {
     serves: [answers_list_unresolved_sites, answers_as_json]
     touches: [
       "publication/intent-mutations.json",
+      "bin/replay-intent-evidence.d/test/replay_test.rb",
       "intent/runs.stele",
       "intent/approvals.stele",
+      "plans/review-evidence.stele",
     ]
-    text: "Tag the tests in crates/stele/tests/unresolved_sites.rs and crates/stele/tests/json_answers.rs as examples of their statements on cli, give each a deliberate-break mutation, record each red on its break and green at HEAD, record the owner's approval of the examples the owner names, and mark list_unresolved_sites and json_answers done."
+    text: "Tag the tests in crates/stele/tests/unresolved_sites.rs and crates/stele/tests/json_answers.rs as examples of their statements on cli, give each a deliberate-break mutation, record each red on its break and green at HEAD, record the owner's approval of the examples the owner names, and mark list_unresolved_sites, json_answers, promote_review_statements and this change done."
   }
 }
