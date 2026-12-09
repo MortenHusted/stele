@@ -1056,6 +1056,63 @@ mod tests {
         assert_eq!(call.path_root.as_deref(), Some("module"));
     }
 
+    fn observed<'f>(f: &'f RawFile, name: &str) -> &'f RawCall {
+        f.calls
+            .iter()
+            .find(|call| call.raw_name == name)
+            .unwrap_or_else(|| panic!("no call {name} in {:?}", f.calls))
+    }
+
+    #[test]
+    fn turbofish_calls_are_observed_at_the_called_name() {
+        let source = "fn main() { decode::<u8>(s); util::parse::<u8>(s); items.iter().collect::<Vec<_>>(); }";
+        let f = extract(source);
+        for (name, path_root) in [("decode", None), ("parse", Some("util")), ("collect", None)] {
+            let call = observed(&f, name);
+            assert_eq!(
+                call.name_start_byte,
+                source.find(&format!("{name}::<")).unwrap()
+            );
+            assert_eq!(call.path_root.as_deref(), path_root, "{name}");
+        }
+    }
+
+    #[test]
+    fn parenthesised_callees_are_observed_at_the_called_name() {
+        let source = "fn main() { (util::parse::<u8>)(s); (self.callback)(1); (|| 2)(); }";
+        let f = extract(source);
+        let parse = observed(&f, "parse");
+        assert_eq!(parse.name_start_byte, source.find("parse").unwrap());
+        assert_eq!(parse.path_root.as_deref(), Some("util"));
+        let callback = observed(&f, "callback");
+        assert_eq!(callback.name_start_byte, source.find("callback").unwrap());
+        let closure = observed(&f, "(|| 2)");
+        assert_eq!(closure.name_start_byte, source.find("(||").unwrap());
+    }
+
+    #[test]
+    fn path_qualified_macros_are_observed_at_their_name() {
+        let source = "fn main() { serde_json::json!({}); std::println!(\"x\"); vec![1]; }";
+        let f = extract(source);
+        let json = observed(&f, "json");
+        assert_eq!(json.name_start_byte, source.find("json!").unwrap());
+        assert_eq!(json.path_root.as_deref(), Some("serde_json"));
+        let println = observed(&f, "println");
+        assert_eq!(println.name_start_byte, source.find("println!").unwrap());
+        assert_eq!(println.path_root.as_deref(), Some("std"));
+        assert_eq!(observed(&f, "vec").path_root, None);
+    }
+
+    #[test]
+    fn a_cfg_predicate_is_not_a_call() {
+        let f = extract(
+            "fn main() { if cfg!(all(unix, not(test))) {} ensure!(cfg!(any(unix, windows)), \"x\"); }",
+        );
+        let mut names: Vec<_> = f.calls.iter().map(|call| call.raw_name.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["cfg", "cfg", "ensure"]);
+    }
+
     #[test]
     fn reports_parse_errors_on_malformed_input() {
         let f = extract("struct Missing { ");
