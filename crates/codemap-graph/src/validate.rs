@@ -1671,7 +1671,7 @@ fn validate_tool_identity(snapshot: &Snapshot, errors: &mut Vec<String>) {
             }
         }
         Language::Python => {
-            if tools.python.as_deref() != Some("3.14.7")
+            if !tools.has_python_snapshot_parser()
                 || !tools.tree_sitter.is_empty()
                 || !tools.ruby_parser.is_empty()
             {
@@ -1681,13 +1681,13 @@ fn validate_tool_identity(snapshot: &Snapshot, errors: &mut Vec<String>) {
             if !inputs.is_some_and(crate::schema::PythonInputs::is_valid) {
                 errors.push("Python snapshot requires complete parser input identity".into());
             }
-            let native = inputs.is_some_and(|inputs| inputs.native.is_some());
-            if native != tools.mypyc.is_some()
-                || tools
-                    .mypyc
-                    .as_deref()
-                    .is_some_and(|version| version != "2.3.1")
-            {
+            let mismatched_native_tool = inputs
+                .and_then(|inputs| inputs.native.as_ref())
+                .map_or_else(
+                    || tools.mypyc.is_some(),
+                    |native| !native.matches_tools(tools),
+                );
+            if mismatched_native_tool {
                 errors.push("Python native tool and input identities disagree".into());
             }
         }

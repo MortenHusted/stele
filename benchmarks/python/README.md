@@ -19,7 +19,7 @@ required by the existing benchmark bridge.
 
 ## Closed operator preparation
 
-`black-operator.json` pins the public CPython 3.14.7 archive, mypy 2.3.1 Git
+`black-operator.json` pins the public CPython 3.14.11 archive, mypy 2.4.1 Git
 commit and five dependency wheels for macOS arm64. Download the archive and
 wheels from its recorded URLs into local input directories. Check out the
 declared mypy commit with origin `https://github.com/python/mypy.git`.
@@ -49,8 +49,9 @@ format's NUL terminator before logical-path validation. The prepared runtime
 retains its Python license; mypy's license
 is copied beside the compiler, and wheel notices remain with their packages.
 
-The helper hashes the entire selected cache family and the four standard
-macOS sandbox/inspection tools named in `black-operator.json`. These are
+The helper hashes the entire selected cache family, the four standard
+macOS sandbox and inspection tools, and each role's declared standard library
+extension images in `black-operator.json`. These are
 observed content pins, not execution witnesses. The guarded extractor must
 still verify the selected interpreter, loaded images, read scope and unchanged
 inputs during actual extraction.
@@ -64,7 +65,7 @@ has no network operations; downloads happen explicitly before it runs.
 ## Source preparation and benchmark
 
 Prepare a clean checkout at `original_commit`, then use the prepared operator's
-CPython 3.14.7 interpreter from Stele:
+CPython 3.14.11 interpreter from Stele:
 
 ```sh
 bin/prepare-black --repo /local/black --python /local/new-operator/runtime/bin/python3.14 --out /local/new-black-inputs

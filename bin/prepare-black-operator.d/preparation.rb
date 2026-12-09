@@ -135,7 +135,12 @@ class BlackOperatorPreparation
     config = %w[parser native].to_h do |role|
       roots = {'runtime' => prepared_runtime, 'compiler' => role == 'native' ? prepared_compiler : nil}
       warn "prepare-black-operator: closed input inventory for #{role}"
-      [role, {'roots' => roots, 'inputs' => self.class.inventory(roots), 'runtime' => profile}]
+      inputs = self.class.inventory(roots)
+      libraries = @contract.fetch('stdlib_images').fetch(role).to_h do |name|
+        relative = "lib/python3.14/lib-dynload/#{self.class.relative(name)}.cpython-314-darwin.so"
+        ["stdlib/#{name}", {'path' => File.join(prepared_runtime, relative), 'role' => 'library', 'sha256' => inputs.fetch('files').fetch("{runtime}/#{relative}")}]
+      end
+      [role, {'roots' => roots, 'inputs' => inputs, 'runtime' => profile.merge('files' => profile.fetch('files').merge(libraries))}]
     end
     config['native_sources'] = @query.fetch('files').map { |file| file.fetch('path') }.select { |path| path.end_with?('.py') }.sort
     config['declarations'] = @query.fetch('files').map { |file| file.fetch('path') }.select { |path| path.end_with?('.pyi') }.sort

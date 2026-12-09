@@ -51,7 +51,7 @@ class PrepareBlackCommand
     example 'bin/prepare-black --repo /local/black --python /local/python3.14 --out /local/new-black-inputs'
   end
   option(:repo) { long '--repo PATH'; desc 'Clean public Black checkout at the declared pin' }
-  option(:python) { long '--python PATH'; desc 'Explicit prepared CPython 3.14.7 interpreter' }
+  option(:python) { long '--python PATH'; desc 'Explicit prepared CPython 3.14.11 interpreter' }
   option(:out) { long '--out PATH'; desc 'New output directory outside Git' }
   flag(:help) { short '-h'; long '--help'; desc 'Show help' }
 end

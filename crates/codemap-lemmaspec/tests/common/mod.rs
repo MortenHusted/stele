@@ -293,7 +293,7 @@ pub fn python_snapshot() -> Snapshot {
         PythonNativeInputs,
     };
     let mut tools = ToolVersions::syntax_python();
-    tools.mypyc = Some("2.3.1".into());
+    tools.mypyc = Some("2.4.1".into());
     let identity = SnapshotIdentity::build(
         Language::Python,
         RepoIdentity {

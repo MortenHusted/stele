@@ -118,7 +118,7 @@ fn extract(
     let native = session.query(&selected, &config.package_profile)?;
     let calls = crate::python_resolve::resolve(&native, &parsed, &sources)?;
     let mut tools = ToolVersions::syntax_python();
-    tools.mypyc = Some("2.3.1".to_owned());
+    tools.mypyc = Some("2.4.1".to_owned());
     let identity = SnapshotIdentity::build(
         Language::Python,
         state.identity.clone(),

@@ -16,9 +16,9 @@ def publish(path, data):
     pending.write_bytes(data)
     pending.replace(path)
 
-if (sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 7)
+if (sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 11)
         or not sys.flags.isolated or not sys.flags.no_site or not sys.dont_write_bytecode):
-    raise ValueError("exact isolated CPython 3.14.7 required")
+    raise ValueError("exact isolated CPython 3.14.11 required")
 config = json.loads(Path(sys.argv[1]).read_bytes())
 runtime = Path(config["runtime"])
 compiler = Path(config["compiler"])
@@ -60,11 +60,12 @@ for name, pin in config["helpers"].items():
         raise ValueError("owned helper content mismatch")
 sys.path.insert(0, str(Path(__file__).parent))
 import native_binding
+import mypy.fastparse
 from mypyc.codegen.emitmodule import parse_and_typecheck, compile_modules_to_ir
 from mypyc.irbuild.visitor import IRBuilderVisitor
 from mypyc.irbuild.ll_builder import LowLevelIRBuilder
 from mypy.version import __version__
-if __version__ != "2.3.1":
+if __version__ != "2.4.1":
     raise ValueError("exact compiler version required")
 origins = {}
 for name, module in sorted(sys.modules.items()):

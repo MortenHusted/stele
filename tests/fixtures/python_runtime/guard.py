@@ -9,8 +9,8 @@ import socket
 import subprocess
 import sys
 
-if sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 7):
-    raise ValueError("exact operator CPython 3.14.7 required")
+if sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 11):
+    raise ValueError("exact operator CPython 3.14.11 required")
 request = json.loads(Path(sys.argv[1]).read_text())
 spec = importlib.util.spec_from_file_location("owned_source_probe", Path(__file__).with_name("probe.py"))
 probe = importlib.util.module_from_spec(spec)

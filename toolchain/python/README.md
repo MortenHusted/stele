@@ -2,7 +2,7 @@
 
 This is an isolated parser and compiler-scope experiment, not a Python adapter
 or a producer of canonical calls. It requires an explicitly selected CPython
-3.14.7 interpreter outside the source checkout.
+3.14.11 interpreter outside the source checkout.
 
 Run the tests with that interpreter's absolute path:
 
@@ -56,7 +56,7 @@ invalid syntax still fails. The warning policy and helper content are bound into
 parser identity, and query imports, execution and filesystem access stay refused.
 
 `python_native::NativeSession` owns interpreter/runtime attestation, the closed
-mypy/mypyc 2.3.1 compiler bundle, and guarded compiler input reads. It supplies
+mypy/mypyc 2.4.1 compiler bundle, and guarded compiler input reads. It supplies
 source bytes through the captured filesystem, with application plugins and
 site-package discovery disabled. Application modules are never imported or
 executed. `native_bootstrap.py` is the owned entrypoint. Transport evidence
@@ -266,7 +266,7 @@ do not establish complete compiler read closure.
 
 `python_parser::parse_sources` accepts a `ParserConfig` containing runtime-only
 operator roots, a complete input manifest, and a pinned runtime manifest. It
-requires macOS arm64 and exact CPython 3.14.7. It supplies normalized `.py`
+requires macOS arm64 and exact CPython 3.14.11. It supplies normalized `.py`
 source paths and original bytes as data; `.pyi` inputs and compiler roots are
 refused. The API returns parser witnesses and a `python-parser-profile/1`
 identity, without creating a snapshot or admitting call targets.

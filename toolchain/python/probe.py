@@ -168,15 +168,15 @@ def parse_file(file, structural=False):
 
 
 def main():
-    if sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 7):
-        raise ValueError("require exact operator CPython 3.14.7")
+    if sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 11):
+        raise ValueError("require exact operator CPython 3.14.11")
     data = sys.stdin.buffer.read(32 * 1024 * 1024 + 1)
     if len(data) > 32 * 1024 * 1024:
         raise ValueError("probe request budget exceeded")
     files = json.loads(data)["files"]
     if len({file["path"] for file in files}) != len(files):
         raise ValueError("duplicate source path")
-    result = {"contract": "codemap-python-source-census/v1", "version": "3.14.7",
+    result = {"contract": "codemap-python-source-census/v1", "version": "3.14.11",
               "status": "Parser and scope witnesses only; no target or admission claims",
               "files": [parse_file(file) for file in sorted(files, key=lambda value: value["path"])]}
     output = json.dumps(result, sort_keys=True, separators=(",", ":"))

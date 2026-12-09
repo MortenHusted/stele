@@ -3,7 +3,7 @@
   "inputs": {
     "anchors": {
       "path": "benchmarks/python/black-anchors.json",
-      "sha256": "595e44de77bb1324da6c1270cd888fc063cc964dbc0db56b8fc03340d968cc74"
+      "sha256": "69947b92a34f341eb4475e450e59a454947921afb3d0ce8b431e4b6f97c43cf8"
     },
     "oracle": {
       "path": "benchmarks/python/black-oracle.json",
@@ -11,7 +11,7 @@
     },
     "probe": {
       "path": "toolchain/python/probe.py",
-      "sha256": "6a6f416b77367d3aeb049f456d03b722a47bf9b78c9c2956b40113a96187adb0"
+      "sha256": "ca0954da73e50cfce9a356af939988036b63718f9540a46cdb124f31ccf709bb"
     },
     "query": {
       "path": "benchmarks/python/black-query.json",
@@ -30,7 +30,7 @@
   },
   "prepared_commit": "72664533ea0b9949c2a5ee547508f519067f40d2",
   "prepared_tree": "bcd20c802723da13077dd70b1888a95e4095b4ae",
-  "python_version": "3.14.7",
+  "python_version": "3.14.11",
   "removed": [
     "tests/data/cases/async_stmts.py",
     "tests/data/cases/comments_in_blocks.py",
