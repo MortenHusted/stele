@@ -23,4 +23,16 @@ plan dependency_security {
     touches: ["toolchain/php/composer.lock", "benchmarks/php.json"]
     text: "Given a fresh install from the canonical lock, Composer audit reports no security advisories and the PHP semantic fixture still matches its oracle. The public gate uses the new lock digest and the same corpus, thresholds and oracle."
   }
+
+  decision retain_phpactor_configuration {
+    governs: [intent.fails_closed]
+    text: "Run diagnostics in the PHPactor process configured by Stele so they use the same guard settings as call resolution."
+    rejected: "Trust subcommands to inherit the parent configuration. The pinned provider's diagnostics launcher supplies its own configuration."
+  }
+  change retain_phpactor_isolation {
+    serves: [intent.fails_closed]
+    follows: [retain_phpactor_configuration]
+    touches: ["rust:crates/codemap/src/php_lsp.rs#phpactor_command"]
+    text: "Given the PHPactor launch policy, effective config retains disabled project setup and outsourced diagnostics. An ordinary PHP checkout produces a verified edge and remains clean."
+  }
 }
