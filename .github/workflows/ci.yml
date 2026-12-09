@@ -54,7 +54,7 @@ jobs:
               assert f"test {name} ... ok" in output, f"missing passing witness: {name}"
           assert output.count("test result: ok. 1 passed; 0 failed; 0 ignored;") == 4
           PY
-      - uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '4.0.7'
       - name: Prepare the Laravel source gate
@@ -83,7 +83,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '4.0.7'
       - name: Install scrub test dependencies

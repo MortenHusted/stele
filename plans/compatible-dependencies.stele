@@ -3,7 +3,7 @@ plan compatible_dependencies {
 
   decision upgrade_compatible_rust {
     governs: [intent.answers_from_facts]
-    text: "Refresh the workspace lock and test the highest available direct dependencies that support the declared Rust 1.85 minimum. Keep the two Windows transitive releases whose shared dependency versions satisfy Clippy. Keep SHA-2 0.10.9 because the newer output type lacks the LowerHex contract used by snapshot and specification identities. Keep Tree-sitter runtime 0.25 because 0.26 changes child indexing at eleven existing parser call sites and 0.27 raises the minimum Rust version."
+    text: "Refresh the workspace lock and test the highest available direct dependencies that support the declared Rust 1.85 minimum. Keep the two Windows transitive releases whose shared dependency versions satisfy Clippy. Keep both native Prism implementations on 2.1.0 to avoid linking two versions of the same C symbols. Keep SHA-2 0.10.9 because the newer output type lacks the LowerHex contract used by snapshot and specification identities. Keep Tree-sitter runtime 0.25 because 0.26 changes child indexing at eleven existing parser call sites and 0.27 raises the minimum Rust version."
     rejected: "Require every newest breaking crate in the same change. A regression would be harder to identify."
   }
   decision pin_current_phpactor {
@@ -22,5 +22,17 @@ plan compatible_dependencies {
     follows: [pin_current_phpactor]
     touches: ["toolchain/php/composer.json", "toolchain/php/composer.lock", "benchmarks/php.json"]
     text: "Given the updated operator, Composer audit passes and the same labeled oracle and pinned Monica corpus still pass."
+  }
+
+  decision pin_current_ci_action {
+    governs: [intent.answers_from_facts]
+    text: "Update the Ruby setup Action to the exact commit behind the current stable release."
+    rejected: "A floating tag would leave CI dependent on changes outside the repository."
+  }
+  change refresh_ruby_ci_action {
+    serves: [intent.answers_from_facts]
+    follows: [pin_current_ci_action]
+    touches: [".github/workflows/ci.yml"]
+    text: "Given the refreshed CI workflow, both jobs prepare their pinned Ruby version and pass all gates."
   }
 }
