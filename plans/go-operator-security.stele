@@ -1,0 +1,15 @@
+plan go_operator_security {
+  use "../intent/catalog.stele" as intent
+
+  decision build_with_patched_go {
+    governs: [intent.answers_from_facts]
+    text: "Require Go 1.27.5 and update gopls and its compatible modules. Keep the golang.org/x/tools version declared by gopls because later versions removed internal APIs used by gopls. Go 1.27.1 produced a binary with fourteen Go standard library vulnerability findings."
+    rejected: "Update only gopls. That leaves installs on a vulnerable Go patch release."
+  }
+  change refresh_go_operator {
+    serves: [intent.answers_from_facts]
+    follows: [build_with_patched_go]
+    touches: ["toolchain/go/go.mod", "toolchain/go/go.sum", "benchmarks/go.json"]
+    text: "Given an operator installed through go install tool, govulncheck reports no vulnerability findings and the pinned public Go corpus gate passes with its existing call and declaration oracles."
+  }
+}

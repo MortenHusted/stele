@@ -15,7 +15,7 @@
   },
   "tool_lock": {
     "path": "toolchain/go/go.sum",
-    "sha256": "2b69931cdcb880be8c2d1636cdde6eeda2c933bb6acdeef612f4b2f6c2710d6a"
+    "sha256": "f62bb73032924639b145bf374abdb3c789e88d1fb9bb5d4689cbe15fe419b315"
   },
   "bundle_environment": "CODEMAP_GO_TOOL_BUNDLE",
   "application_gate": [
