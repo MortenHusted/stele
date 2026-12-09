@@ -153,15 +153,45 @@ fn exploration_answers_end_with_the_calls_line() {
         (semantic_entry_calls_work(), SEMANTIC),
     ] {
         for (command, heading) in [
-            ("hotspots", "hotspots (non-authoritative"),
-            ("refactor", "refactor signals (non-authoritative)"),
-            ("clusters", "clusters (non-authoritative"),
+            (&["hotspots"][..], "hotspots (non-authoritative"),
+            (
+                &["refactor", "--god-size", "1"],
+                "refactor signals (non-authoritative)",
+            ),
+            (&["clusters"], "clusters (non-authoritative"),
         ] {
-            let out = answer(&[command], &snapshot);
-            assert!(out.starts_with(heading), "{command}: {out}");
-            assert_eq!(last_line(&out), calls, "{command}: {out}");
+            let out = answer(command, &snapshot);
+            assert!(out.starts_with(heading), "{command:?}: {out}");
+            assert_eq!(last_line(&out), calls, "{command:?}: {out}");
         }
     }
+}
+
+#[test]
+fn refactor_reports_orphans_only_from_resolved_calls() {
+    let (_dir, structural) = structural_entry_calls_work();
+    let out = answer(&["refactor", "--god-size", "1"], &structural);
+    assert!(
+        out.contains("[GodSymbol] rust:function:src/lib.rs#work "),
+        "{out}"
+    );
+    assert!(!out.contains("[Orphan]"), "{out}");
+    assert_eq!(last_line(&out), UNAVAILABLE, "{out}");
+
+    let out = answer(&["refactor"], &semantic_entry_calls_work());
+    let orphans: Vec<&str> = out
+        .lines()
+        .filter(|line| line.contains("[Orphan]"))
+        .collect();
+    assert_eq!(
+        orphans,
+        [
+            "  [Orphan] rust:function:src/main.rs#entry  \u{2014} no resolved in-repo callers",
+            "  [Orphan] rust:function:src/main.rs#unused  \u{2014} no resolved in-repo callers",
+        ],
+        "{out}"
+    );
+    assert_eq!(last_line(&out), SEMANTIC, "{out}");
 }
 
 #[test]
