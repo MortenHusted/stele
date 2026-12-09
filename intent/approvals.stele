@@ -486,3 +486,13 @@ approval {
   links: [readiness_reports_capabilities: "sha256:529fb374399ed49982f2feca999bd85395bd1276772a23ff34c056f49d5f0c07"]
   channels: [cli]
 }
+approval {
+  item: queries_qualify_absence
+  kind: definition
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"
+  digest_version: 1
+  links: [fails_closed: "sha256:ba97fd80fb6a6acaea0d8afa4ad4f58b2428cfeb103d74c1b0581c98d7a95cb6"]
+  text: "stele code context, impact, trace, cycles, processes, hotspots, refactor and clusters never report an absence of calls the snapshot could not see. Asked about calls alone on a structural snapshot, as processes always is, they refuse and say calls are unavailable. Otherwise they end the answer, empty or not, with whether the snapshot is structural or semantic, its call-site counts, and its parse errors when there are any. An empty impact, trace or cycles answer is no path in the observed graph, and context counts its edges by kind."
+}
