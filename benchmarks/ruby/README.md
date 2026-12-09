@@ -32,7 +32,7 @@ also remain outside the selected canonical calls. The constant-receiver
 `SelfDestructHelper.self_destruct?` must reach the singleton method, excluding
 the same-spelling instance method and a false self-edge.
 
-Prepare Ruby 4.0.7 and Bundler 4.0.18. Use the absolute installation
+Prepare Ruby 4.0.10 and Bundler 4.0.18. Use the absolute installation
 path for that Ruby version, including for subprocesses; a moving `latest`
 alias can select an incompatible interpreter for native gems. Put the real
 Cargo installation directory before version-manager shims too: a Cargo shim
@@ -43,7 +43,7 @@ outside the application and copy Stele's `toolchain/ruby/Gemfile` and
 application's Gemfile or install its dependencies:
 
 ```sh
-export PATH="/local/ruby-4.0.7/bin:/local/rust-1.99.0/bin:$PATH"
+export PATH="/local/ruby-4.0.10/bin:/local/rust-1.99.0/bin:$PATH"
 ruby --version
 cargo --version
 gem install bundler:4.0.18
@@ -61,7 +61,7 @@ evidence. With a clean checkout at the public pin,
 run from Stele:
 
 ```sh
-PATH="/local/ruby-4.0.7/bin:/local/rust-1.99.0/bin:$PATH" bin/public-corpus-benchmark --language ruby --repo /local/mastodon --bundle /local/ruby-operator --out /local/new-ruby-results
+PATH="/local/ruby-4.0.10/bin:/local/rust-1.99.0/bin:$PATH" bin/public-corpus-benchmark --language ruby --repo /local/mastodon --bundle /local/ruby-operator --out /local/new-ruby-results
 ```
 
 `--bundle` takes the operator directory; the runner passes its `Gemfile` to
