@@ -817,6 +817,104 @@ fn nav_snapshot(
     })
 }
 
+/// What a snapshot can say about calls. Every navigation answer that can
+/// include calls prints it or refuses from it.
+enum CallEvidence<'s> {
+    /// No resolver ran: call sites were observed, none resolved.
+    Structural {
+        observed: usize,
+        report: &'s crate::schema::Report,
+    },
+    /// A resolver ran; `report.call_sites_by_category` is the whole
+    /// snapshot's census.
+    Semantic { report: &'s crate::schema::Report },
+}
+
+impl<'s> CallEvidence<'s> {
+    fn of(snapshot: &'s crate::Snapshot) -> Self {
+        let report = &snapshot.report;
+        if snapshot.identity.is_semantic() {
+            Self::Semantic { report }
+        } else {
+            Self::Structural {
+                observed: snapshot.call_sites.len(),
+                report,
+            }
+        }
+    }
+
+    fn refuse_calls_only(&self, kinds: &[crate::EdgeKind]) -> Result<()> {
+        let calls_only = !kinds.is_empty() && kinds.iter().all(|k| *k == crate::EdgeKind::Calls);
+        if calls_only && matches!(self, Self::Structural { .. }) {
+            anyhow::bail!(
+                "calls are {self}; pass --calls required, or extract the snapshot with it"
+            );
+        }
+        Ok(())
+    }
+
+    /// The closing line of an answer whose kinds include calls.
+    fn line(&self, kinds: &[crate::EdgeKind]) -> Option<String> {
+        (kinds.is_empty() || kinds.contains(&crate::EdgeKind::Calls))
+            .then(|| format!("calls: {self}"))
+    }
+}
+
+impl std::fmt::Display for CallEvidence<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let report = match self {
+            Self::Structural { observed, report } => {
+                let observed = counted(*observed, "call site", "call sites");
+                write!(
+                    f,
+                    "unavailable in a structural snapshot ({observed} observed, none resolved"
+                )?;
+                report
+            }
+            Self::Semantic { report } => {
+                let sites = tally(
+                    report
+                        .call_sites_by_category
+                        .iter()
+                        .map(|(category, n)| (category.as_str(), *n)),
+                );
+                write!(f, "semantic snapshot (whole-snapshot call sites: {sites}")?;
+                report
+            }
+        };
+        let gaps: Vec<String> = [
+            (report.files_skipped, "file skipped", "files skipped"),
+            (report.parse_errors, "parse error", "parse errors"),
+        ]
+        .into_iter()
+        .filter(|(n, _, _)| *n > 0)
+        .map(|(n, one, many)| counted(n, one, many))
+        .collect();
+        if !gaps.is_empty() {
+            write!(f, "; {}", gaps.join(", "))?;
+        }
+        f.write_str(")")
+    }
+}
+
+fn counted(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// `name count` pairs joined by commas, zero counts left out, or `none`.
+fn tally<'a>(counts: impl IntoIterator<Item = (&'a str, usize)>) -> String {
+    let parts: Vec<String> = counts
+        .into_iter()
+        .filter(|(_, n)| *n > 0)
+        .map(|(name, n)| format!("{name} {n}"))
+        .collect();
+    if parts.is_empty() {
+        "none".to_string()
+    } else {
+        parts.join(", ")
+    }
+}
+
 /// Parse a comma-list of edge kinds (e.g. "calls,imports") into a Vec. Empty
 /// string means "all kinds".
 fn parse_kinds(s: &str) -> Result<Vec<crate::EdgeKind>> {
@@ -870,7 +968,18 @@ fn run_context(
     if let Some(c) = &ctx.container {
         outputln!("contained by: {c}");
     }
-    outputln!("fan-in: {}  fan-out: {}", ctx.fan_in, ctx.fan_out);
+    let by_kind = |edges: &[(String, String, String)]| {
+        let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+        for (kind, _, _) in edges {
+            *counts.entry(kind.as_str()).or_default() += 1;
+        }
+        tally(counts)
+    };
+    outputln!(
+        "fan-in: {}  fan-out: {}",
+        by_kind(&ctx.incoming),
+        by_kind(&ctx.outgoing)
+    );
     if !ctx.incoming.is_empty() {
         outputln!("incoming:");
         for (k, from, rel) in &ctx.incoming {
@@ -882,6 +991,9 @@ fn run_context(
         for (k, to, rel) in &ctx.outgoing {
             outputln!("  {k:<10} -> {to}  [{rel}]");
         }
+    }
+    if let Some(line) = CallEvidence::of(&snap).line(&[]) {
+        outputln!("{line}");
     }
     Ok(())
 }
@@ -898,13 +1010,15 @@ fn run_impact(
     language: LanguageArg,
 ) -> Result<()> {
     let snap = nav_snapshot(file, path, calls, language)?;
+    let evidence = CallEvidence::of(&snap);
+    let ks = parse_kinds(kinds)?;
+    evidence.refuse_calls_only(&ks)?;
     let g = crate::Graph::from_snapshot(&snap);
     let id = resolve_to_id(&g, query)?;
     let dir = match direction {
         "upstream" => crate::Direction::Upstream,
         _ => crate::Direction::Downstream,
     };
-    let ks = parse_kinds(kinds)?;
     let label = if ks.is_empty() {
         "all kinds".to_string()
     } else {
@@ -924,7 +1038,10 @@ fn run_impact(
         }
     }
     if imp.is_empty() {
-        outputln!("  (no transitive impact)");
+        outputln!("  (no path in the observed graph)");
+    }
+    if let Some(line) = evidence.line(&ks) {
+        outputln!("{line}");
     }
     Ok(())
 }
@@ -939,21 +1056,24 @@ fn run_trace(
     language: LanguageArg,
 ) -> Result<()> {
     let snap = nav_snapshot(file, path, calls, language)?;
+    let evidence = CallEvidence::of(&snap);
+    let ks = parse_kinds(kinds)?;
+    evidence.refuse_calls_only(&ks)?;
     let g = crate::Graph::from_snapshot(&snap);
     let from_id = resolve_to_id(&g, from)?;
     let to_id = resolve_to_id(&g, to)?;
-    let ks = parse_kinds(kinds)?;
-    match g.trace(&from_id, &to_id, &ks) {
-        Some(path_nodes) => {
-            outputln!("trace ({} hops):", path_nodes.len().saturating_sub(1));
-            for (i, n) in path_nodes.iter().enumerate() {
-                let arrow = if i == 0 { "" } else { " -> " };
-                outputln!("{arrow}{n}");
-            }
-        }
-        None => {
-            anyhow::bail!("no path from {from_id} to {to_id}");
-        }
+    let line = evidence.line(&ks);
+    let Some(path_nodes) = g.trace(&from_id, &to_id, &ks) else {
+        let qualifier = line.map(|line| format!("; {line}")).unwrap_or_default();
+        anyhow::bail!("no path from {from_id} to {to_id} in the observed graph{qualifier}");
+    };
+    outputln!("trace ({} hops):", path_nodes.len().saturating_sub(1));
+    for (i, n) in path_nodes.iter().enumerate() {
+        let arrow = if i == 0 { "" } else { " -> " };
+        outputln!("{arrow}{n}");
+    }
+    if let Some(line) = line {
+        outputln!("{line}");
     }
     Ok(())
 }
@@ -1030,26 +1150,28 @@ fn run_cycles(
     language: LanguageArg,
 ) -> Result<()> {
     let snap = nav_snapshot(file, path, calls, language)?;
-    let g = crate::Graph::from_snapshot(&snap);
+    let evidence = CallEvidence::of(&snap);
     let ks = parse_kinds(kinds)?;
+    evidence.refuse_calls_only(&ks)?;
+    let g = crate::Graph::from_snapshot(&snap);
     let cyc = g.cycles(&ks);
+    let over = if ks.is_empty() { "all" } else { kinds };
     if cyc.is_empty() {
+        outputln!("no cycles over [{over}] in the observed graph");
+    } else {
         outputln!(
-            "no cycles over [{}]",
-            if ks.is_empty() { "all" } else { &kinds }
+            "{} cycle(s) over [{over}] (refactor candidates):",
+            cyc.len()
         );
-        return Ok(());
-    }
-    outputln!(
-        "{} cycle(s) over [{}] (refactor candidates):",
-        cyc.len(),
-        if ks.is_empty() { "all" } else { &kinds }
-    );
-    for (i, comp) in cyc.iter().enumerate() {
-        outputln!("  cycle {} ({} nodes):", i + 1, comp.len());
-        for n in comp {
-            outputln!("    {n}");
+        for (i, comp) in cyc.iter().enumerate() {
+            outputln!("  cycle {} ({} nodes):", i + 1, comp.len());
+            for n in comp {
+                outputln!("    {n}");
+            }
         }
+    }
+    if let Some(line) = evidence.line(&ks) {
+        outputln!("{line}");
     }
     Ok(())
 }
@@ -1507,6 +1629,24 @@ fn print_report(s: &crate::Snapshot) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Validation rejects a snapshot with skipped files, so no binary run can
+    // reach this wording.
+    #[test]
+    fn call_evidence_names_skipped_files_beside_parse_errors() {
+        let report = crate::schema::Report {
+            files_skipped: 2,
+            parse_errors: 1,
+            ..Default::default()
+        };
+        let line = CallEvidence::Semantic { report: &report }
+            .line(&[])
+            .unwrap();
+        assert!(
+            line.ends_with("; 2 files skipped, 1 parse error)"),
+            "{line}"
+        );
+    }
 
     #[test]
     fn cpp_profile_requires_explicit_cpp_semantic_mode() {
