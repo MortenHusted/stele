@@ -2,9 +2,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 const UNAVAILABLE: &str =
-    "calls: unavailable in a structural snapshot (1 call site observed, none resolved)";
-const REFUSAL: &str =
-    "calls are unavailable in a structural snapshot (1 call site observed, none resolved)";
+    "calls: unavailable in a structural snapshot (whole-snapshot call sites: Observed 1)";
+const REFUSAL: &str = "calls are unavailable in a structural snapshot (whole-snapshot call sites: Observed 1); a snapshot extracted with --calls required holds resolved calls";
 const SEMANTIC: &str =
     "calls: semantic snapshot (whole-snapshot call sites: Candidate 1, Resolved 1)";
 

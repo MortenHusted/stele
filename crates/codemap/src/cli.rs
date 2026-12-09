@@ -818,34 +818,25 @@ fn nav_snapshot(
 }
 
 enum CallEvidence<'s> {
-    Structural {
-        observed: usize,
-        report: &'s crate::schema::Report,
-    },
-    Semantic {
-        report: &'s crate::schema::Report,
-    },
+    Structural(&'s crate::schema::Report),
+    Semantic(&'s crate::schema::Report),
 }
 
 impl<'s> CallEvidence<'s> {
     fn of(snapshot: &'s crate::Snapshot) -> Self {
-        let report = &snapshot.report;
         if snapshot.identity.is_semantic() {
-            Self::Semantic { report }
+            Self::Semantic(&snapshot.report)
         } else {
-            Self::Structural {
-                observed: snapshot.call_sites.len(),
-                report,
-            }
+            Self::Structural(&snapshot.report)
         }
     }
 
     fn answerable_kinds(&self, list: &str) -> Result<Vec<crate::EdgeKind>> {
         let kinds = parse_kinds(list)?;
         let calls_only = !kinds.is_empty() && kinds.iter().all(|k| *k == crate::EdgeKind::Calls);
-        if calls_only && matches!(self, Self::Structural { .. }) {
+        if calls_only && matches!(self, Self::Structural(_)) {
             anyhow::bail!(
-                "calls are {self}; pass --calls required, or extract the snapshot with it"
+                "calls are {self}; a snapshot extracted with --calls required holds resolved calls"
             );
         }
         Ok(kinds)
@@ -866,26 +857,17 @@ impl<'s> CallEvidence<'s> {
 
 impl std::fmt::Display for CallEvidence<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let report = match self {
-            Self::Structural { observed, report } => {
-                let observed = counted(*observed, "call site", "call sites");
-                write!(
-                    f,
-                    "unavailable in a structural snapshot ({observed} observed, none resolved"
-                )?;
-                report
-            }
-            Self::Semantic { report } => {
-                let sites = tally(
-                    report
-                        .call_sites_by_category
-                        .iter()
-                        .map(|(category, n)| (category.as_str(), *n)),
-                );
-                write!(f, "semantic snapshot (whole-snapshot call sites: {sites}")?;
-                report
-            }
+        let (snapshot, report) = match self {
+            Self::Structural(report) => ("unavailable in a structural snapshot", report),
+            Self::Semantic(report) => ("semantic snapshot", report),
         };
+        let sites = tally(
+            report
+                .call_sites_by_category
+                .iter()
+                .map(|(category, n)| (category.as_str(), *n)),
+        );
+        write!(f, "{snapshot} (whole-snapshot call sites: {sites}")?;
         if report.parse_errors > 0 {
             let errors = counted(report.parse_errors, "parse error", "parse errors");
             write!(f, "; {errors}")?;

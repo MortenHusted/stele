@@ -22,8 +22,8 @@ plan review_evidence {
   }
   decision counts_without_a_ratio {
     governs: [queries_qualify_absence]
-    text: "A semantic answer names the snapshot as semantic and carries the whole snapshot's call sites by category, labelled as whole-snapshot."
-    rejected: "Calling the snapshot resolved: a snapshot whose sites are mostly Unmapped would open its line with that word. A resolved-to-total ratio: a reader takes it for recall or for the chance an answer is safe, and it is neither. Counts for the reached methods only: that is the list of unresolved sites inside them, a later change."
+    text: "An answer names the snapshot as structural or semantic and carries the whole snapshot's call sites by category, labelled as whole-snapshot, in the categories the snapshot's own report uses."
+    rejected: "One total of observed call sites for a structural snapshot: it disagreed with the snapshot's own categories, which split Observed from Unmapped. Calling the snapshot resolved: a snapshot whose sites are mostly Unmapped would open its line with that word. A resolved-to-total ratio: a reader takes it for recall or for the chance an answer is safe, and it is neither. Counts for the reached methods only: that is the list of unresolved sites inside them, a later change."
   }
   decision fan_counts_by_kind {
     governs: [queries_qualify_absence]
@@ -32,7 +32,7 @@ plan review_evidence {
   }
   decision one_call_evidence_value {
     governs: [queries_qualify_absence]
-    text: "The CLI derives one call-evidence value per snapshot, structural with its observed count or semantic with its counts by category, plus parse errors, and the four commands print or refuse from it."
+    text: "The CLI derives one call-evidence value per snapshot, structural or semantic, each with the whole snapshot's call sites by category and its parse errors, and the four commands print or refuse from it."
     rejected: "A public type in codemap-graph: no consumer outside the CLI needs it until answers are printed as JSON. Formatting the line in each command: four copies of one rule that can drift apart. Naming skipped files: validation refuses a snapshot that skipped any, so no answer could carry one."
   }
 
