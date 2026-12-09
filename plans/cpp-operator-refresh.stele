@@ -1,0 +1,15 @@
+plan cpp_operator_refresh {
+  use "../intent/catalog.stele" as intent
+
+  decision refresh_captured_clangd_distribution {
+    governs: [intent.answers_from_facts]
+    text: "Use the current Homebrew LLVM 23.1.7_1 bottle with its installed z3 5.5.0 and zstd 1.6.0 images. Capture macOS SDK 27.2 on the same operator host, and keep the public application, fixture call, and consumer labels unchanged."
+    rejected: "Only changing the LLVM version string or retaining stale runtime image identities. The closed operator verifies the actual installed content."
+  }
+  change verify_current_cpp_distribution {
+    serves: [intent.answers_from_facts]
+    follows: [refresh_captured_clangd_distribution]
+    touches: ["benchmarks/cpp/double-conversion.json", "benchmarks/cpp/README.md"]
+    text: "The updated exact distribution passes closed input preparation, the guarded fixture and consumer gates, and both frozen application lanes in independent checkouts."
+  }
+}

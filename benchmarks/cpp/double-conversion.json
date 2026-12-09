@@ -69,7 +69,7 @@
   },
   "standard": "c++11",
   "target": "arm64-apple-macos27.0",
-  "tested_clangd": "23.1.4",
+  "tested_clangd": "23.1.7",
   "query_lanes": [
     1,
     4
@@ -83,24 +83,24 @@
     "byte_identical_independent_checkouts": true
   },
   "operator": {
-    "distribution": "Homebrew LLVM 23.1.4 arm64_golden_gate bottle, standard /opt/homebrew prefix",
-    "formula_url": "https://github.com/Homebrew/homebrew-core/blob/17cf0c9cd2f8fa82de37a17effc4e46cdb85461e/Formula/l/llvm.rb",
-    "bottle_url": "https://ghcr.io/v2/homebrew/core/llvm/blobs/sha256:4005890f2e921a5cacf6f3c0db9bdcfd73b44d8657660386811ae8e33639edfc",
-    "bottle_sha256": "4005890f2e921a5cacf6f3c0db9bdcfd73b44d8657660386811ae8e33639edfc",
+    "distribution": "Homebrew LLVM 23.1.7_1 arm64_golden_gate bottle, standard /opt/homebrew prefix",
+    "formula_url": "https://github.com/Homebrew/homebrew-core/blob/60d9efa110c20a986afa9e8414b245dc7a024fdf/Formula/l/llvm.rb",
+    "bottle_url": "https://ghcr.io/v2/homebrew/core/llvm/blobs/sha256:a5a000b1c9730fd5dacd62ade8a4b58070095198d17ff47082bbd05715ec691f",
+    "bottle_sha256": "a5a000b1c9730fd5dacd62ade8a4b58070095198d17ff47082bbd05715ec691f",
     "image_pins": {
-      "clangd": "3eac148b17b9ffb5dabc4976d99398ce0e1ea6905e44a9acc05e69dd0ca4aa07",
-      "library/libLLVM.23.1.dylib": "b6290859004ede784a9f5629f2b8fcbbe457006a645f073271e727cea26a779f",
-      "library/libclang-cpp.23.1.dylib": "0c29ea547be59e2435a1caf520f6d909cf33e26a7b0d23022c72d34827649f14",
-      "library/libz3.5.3.2.0.dylib": "b23fa1068a6ba8fd32536429316ae8be4cd1023d2113a921f1874318fc93f94e",
-      "library/libzstd.1.5.7.dylib": "e2847c4613b386683c234913ae3b7b04299254096caf7616e3b3cd9bb97a39ab"
+      "clangd": "e35970c074f5a5b09a3e04ab7120c499afc74ce88e1400e79d6cb415b5af96ad",
+      "library/libLLVM.23.1.dylib": "ee3c75d204924656bf99fe6c62d2ec2e8bc78120334abd8f8d8f0b75ae31b7bd",
+      "library/libclang-cpp.23.1.dylib": "cbf36b40e9d9cf2281d1e35b841b14d97cec090449c79e2680c285a0e43bf083",
+      "library/libz3.5.5.0.0.dylib": "eebd8d3e92d63cbc440f488441a11e16ac6391b436e5f48be57a95ba32b98fc9",
+      "library/libzstd.1.6.0.dylib": "91b46027de259efcb7c77c3fd1c482304912d501edf360d1364c9f346bc80ad7"
     },
-    "sdk_version": "27.0",
-    "sdk_canonical_name": "macosx27.0",
+    "sdk_version": "27.2",
+    "sdk_canonical_name": "macosx27.2",
     "runtime_dependencies": {
-      "z3": "5.3.2",
-      "zstd": "1.5.7_1"
+      "z3": "5.5.0",
+      "zstd": "1.6.0"
     },
-    "bottle_manifest_url": "https://ghcr.io/v2/homebrew/core/llvm/manifests/sha256:48382e5b2e78531259c6c742c1c2e5ee691ca6e24186a31dd2a4a55c5a8e3e48"
+    "bottle_manifest_url": "https://ghcr.io/v2/homebrew/core/llvm/manifests/sha256:8957fe9e9e702476664b2a44d2fea8f42f5b0107a68812ed1e4205c81acda55f"
   },
   "consumer": {
     "repository": "https://github.com/MortenHusted/lemmaspec",
