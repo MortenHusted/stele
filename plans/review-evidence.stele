@@ -61,6 +61,7 @@ plan review_evidence {
       "rust:crates/codemap/src/cli.rs#CallEvidence",
       "crates/stele/tests/qualified_answers.rs",
     ]
+    state: done
     text: "Refuse calls-only queries on a structural snapshot, end mixed answers with the call-evidence line, word an empty impact or trace as no path in the observed graph, count context edges by kind, ask the Ruby navigation test for cycles over contains, and tell agents to pass the line on. Tests in crates/stele/tests/qualified_answers.rs hold each acceptance criterion."
   }
 
@@ -96,6 +97,7 @@ plan review_evidence {
     creates: [
       "rust:crates/codemap-graph/src/analysis.rs#uncalled_callable",
     ]
+    state: done
     text: "Refuse processes on a structural snapshot and drop its stderr note, say in its help that it needs a snapshot extracted with --calls required, derive refactor's Orphan signals and GodSymbol call fan-out only from a semantic snapshot, end hotspots, refactor and clusters with the call-evidence line including their empty answers, and say in the README and the code reference that a calls-only query needs a semantic snapshot. The Ruby navigation test stops asking a structural snapshot for processes, and the closed-stdout test runs clusters in its place. Tests in crates/stele/tests/qualified_answers.rs hold each acceptance criterion."
   }
 
@@ -107,6 +109,7 @@ plan review_evidence {
       "intent/approvals.stele",
       "plans/review-evidence.stele",
     ]
+    state: done
     text: "Move queries_qualify_absence from this plan into intent/facts.stele under fails_closed, record the owner's approval of the statement with --by MortenHusted, and refer to it from this plan as intent.queries_qualify_absence. It ships in one pull request with verify_qualified_answers: an approved definition with no example leaves intent.fails_closed unverified, and with it the done changes in plans/ruby-rails-facts.stele and plans/laravel-facts.stele that serve it."
   }
 
@@ -121,6 +124,7 @@ plan review_evidence {
       "intent/approvals.stele",
       "plans/review-evidence.stele",
     ]
+    state: done
     text: "Tag the tests in crates/stele/tests/qualified_answers.rs as examples of queries_qualify_absence on cli, give each a deliberate-break mutation, record each red on its break and green at HEAD, record the owner's approval of the examples the owner names, and mark qualify_query_answers, qualify_exploration_answers, promote_qualified_answers and this change done."
   }
 
