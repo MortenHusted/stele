@@ -843,20 +843,29 @@ impl<'s> CallEvidence<'s> {
         }
     }
 
-    fn refuse_calls_only(&self, kinds: &[crate::EdgeKind]) -> Result<()> {
+    /// Parse `--kinds`, refusing calls alone when no resolver ran.
+    fn answerable_kinds(&self, list: &str) -> Result<Vec<crate::EdgeKind>> {
+        let kinds = parse_kinds(list)?;
         let calls_only = !kinds.is_empty() && kinds.iter().all(|k| *k == crate::EdgeKind::Calls);
         if calls_only && matches!(self, Self::Structural { .. }) {
             anyhow::bail!(
                 "calls are {self}; pass --calls required, or extract the snapshot with it"
             );
         }
-        Ok(())
+        Ok(kinds)
     }
 
     /// The closing line of an answer whose kinds include calls.
     fn line(&self, kinds: &[crate::EdgeKind]) -> Option<String> {
         (kinds.is_empty() || kinds.contains(&crate::EdgeKind::Calls))
             .then(|| format!("calls: {self}"))
+    }
+
+    fn end_answer(&self, kinds: &[crate::EdgeKind]) -> Result<()> {
+        if let Some(line) = self.line(kinds) {
+            outputln!("{line}");
+        }
+        Ok(())
     }
 }
 
@@ -992,10 +1001,7 @@ fn run_context(
             outputln!("  {k:<10} -> {to}  [{rel}]");
         }
     }
-    if let Some(line) = CallEvidence::of(&snap).line(&[]) {
-        outputln!("{line}");
-    }
-    Ok(())
+    CallEvidence::of(&snap).end_answer(&[])
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1011,8 +1017,7 @@ fn run_impact(
 ) -> Result<()> {
     let snap = nav_snapshot(file, path, calls, language)?;
     let evidence = CallEvidence::of(&snap);
-    let ks = parse_kinds(kinds)?;
-    evidence.refuse_calls_only(&ks)?;
+    let ks = evidence.answerable_kinds(kinds)?;
     let g = crate::Graph::from_snapshot(&snap);
     let id = resolve_to_id(&g, query)?;
     let dir = match direction {
@@ -1040,10 +1045,7 @@ fn run_impact(
     if imp.is_empty() {
         outputln!("  (no path in the observed graph)");
     }
-    if let Some(line) = evidence.line(&ks) {
-        outputln!("{line}");
-    }
-    Ok(())
+    evidence.end_answer(&ks)
 }
 
 fn run_trace(
@@ -1057,14 +1059,15 @@ fn run_trace(
 ) -> Result<()> {
     let snap = nav_snapshot(file, path, calls, language)?;
     let evidence = CallEvidence::of(&snap);
-    let ks = parse_kinds(kinds)?;
-    evidence.refuse_calls_only(&ks)?;
+    let ks = evidence.answerable_kinds(kinds)?;
     let g = crate::Graph::from_snapshot(&snap);
     let from_id = resolve_to_id(&g, from)?;
     let to_id = resolve_to_id(&g, to)?;
-    let line = evidence.line(&ks);
     let Some(path_nodes) = g.trace(&from_id, &to_id, &ks) else {
-        let qualifier = line.map(|line| format!("; {line}")).unwrap_or_default();
+        let qualifier = evidence
+            .line(&ks)
+            .map(|line| format!("; {line}"))
+            .unwrap_or_default();
         anyhow::bail!("no path from {from_id} to {to_id} in the observed graph{qualifier}");
     };
     outputln!("trace ({} hops):", path_nodes.len().saturating_sub(1));
@@ -1072,10 +1075,7 @@ fn run_trace(
         let arrow = if i == 0 { "" } else { " -> " };
         outputln!("{arrow}{n}");
     }
-    if let Some(line) = line {
-        outputln!("{line}");
-    }
-    Ok(())
+    evidence.end_answer(&ks)
 }
 
 fn run_search(
@@ -1151,8 +1151,7 @@ fn run_cycles(
 ) -> Result<()> {
     let snap = nav_snapshot(file, path, calls, language)?;
     let evidence = CallEvidence::of(&snap);
-    let ks = parse_kinds(kinds)?;
-    evidence.refuse_calls_only(&ks)?;
+    let ks = evidence.answerable_kinds(kinds)?;
     let g = crate::Graph::from_snapshot(&snap);
     let cyc = g.cycles(&ks);
     let over = if ks.is_empty() { "all" } else { kinds };
@@ -1170,10 +1169,7 @@ fn run_cycles(
             }
         }
     }
-    if let Some(line) = evidence.line(&ks) {
-        outputln!("{line}");
-    }
-    Ok(())
+    evidence.end_answer(&ks)
 }
 
 fn run_diff(
