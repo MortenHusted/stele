@@ -62,9 +62,12 @@ stele code cycles --kinds calls --file snapshot.json                    # strong
 ```
 
 `--kinds` takes a comma list of `calls`, `contains`, `imports`,
-`implements`, `inherits` and `extends`; empty means all. Impact and trace
-over `calls` answer only from a snapshot with verified calls; on a
-structural snapshot say the call graph was not extracted.
+`implements`, `inherits` and `extends`; empty means all. On a structural
+snapshot, a query over `calls` alone exits 1 and says calls are
+unavailable. Every other answer that includes `calls` ends with a `calls:`
+line. It names the snapshot as structural or semantic, with its call-site
+counts and any parse errors. Pass that line on with the answer, and never
+report an absence of calls that the line does not support.
 
 ## Compare commits
 
