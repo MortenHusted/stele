@@ -21,7 +21,7 @@ serde_json = { workspace = true }
 stele-plan = { path = "../stele-plan" }
 
 [dev-dependencies]
-base64 = "=0.22.1"
+base64 = "=0.23.1"
 codemap-graph = { workspace = true }
 libc = "0.2"
 tempfile = "3"

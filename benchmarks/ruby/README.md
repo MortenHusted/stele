@@ -200,7 +200,7 @@ since Ruby 3.4, which the plain release rejects. Tests on the library and on
 the built binary hold that the copy in use is the fixed one the identity
 names, so a build that links the other fails its suite.
 
-ERB templates are read with Herb 0.11.2, linked in process and recorded as
+ERB templates are read with Herb 0.11.3, linked in process and recorded as
 `erb_parser` in the tool identity, and parsed as method bodies, so `yield`
 in a layout or a partial is not a parse error.
 

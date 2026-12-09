@@ -261,7 +261,7 @@ pub struct ToolVersions {
     /// snapshots.
     #[serde(default, skip_serializing_if = "is_empty_string")]
     pub ruby_parser: String,
-    /// ERB reader identity (e.g. `herb 0.11.2`) for a Ruby snapshot's
+    /// ERB reader identity (e.g. `herb 0.11.3`) for a Ruby snapshot's
     /// templates; empty for other languages and in snapshots made before
     /// templates were read.
     #[serde(default, skip_serializing_if = "is_empty_string")]
@@ -685,9 +685,9 @@ pub const TREE_SITTER_RUST_VERSION: &str = "0.24.2";
 /// keeps one copy for both callers; tests hold that it is this one.
 pub const RUBY_PARSER_PRISM_VERSION: &str = "prism 2.1.0+4691667";
 /// The ERB reader behind a Ruby snapshot's templates.
-pub const RUBY_ERB_HERB_VERSION: &str = "herb 0.11.2";
+pub const RUBY_ERB_HERB_VERSION: &str = "herb 0.11.3";
 /// Pinned tree-sitter-php grammar crate version.
-pub const TREE_SITTER_PHP_VERSION: &str = "0.24.2";
+pub const TREE_SITTER_PHP_VERSION: &str = "0.25.2";
 /// Pinned tree-sitter-go grammar crate version.
 pub const TREE_SITTER_GO_VERSION: &str = "0.25.0";
 /// Pinned tree-sitter-cpp grammar crate version.

@@ -1,0 +1,50 @@
+plan compatible_dependencies {
+  use "../intent/catalog.stele" as intent
+
+  decision upgrade_compatible_rust {
+    governs: [intent.answers_from_facts]
+    text: "Refresh the workspace lock and test the highest available direct dependencies that support the declared Rust 1.85 minimum. Keep the two Windows transitive releases whose shared dependency versions satisfy Clippy. Keep both native Prism implementations on 2.1.0 to avoid linking two versions of the same C symbols. Keep SHA-2 0.10.9 because the newer output type lacks the LowerHex contract used by snapshot and specification identities. Keep Tree-sitter runtime 0.25 because 0.26 changes child indexing at eleven existing parser call sites and 0.27 raises the minimum Rust version. Keep tree-sitter-language 0.1.7 because 0.1.8 and 0.1.9 require Rust 1.90."
+    rejected: "Require every newest breaking crate in the same change. A regression would be harder to identify."
+  }
+  decision pin_current_phpactor {
+    governs: [intent.fails_closed]
+    text: "Use the current supported PHPactor release and install it from the canonical Composer lock. Preserve the existing semantic admission policy and run the pinned public PHP corpus gate."
+    rejected: "Bypass the installed tool lock or change the semantic oracle to make a new provider pass."
+  }
+  change refresh_resolved_crates {
+    serves: [intent.answers_from_facts]
+    follows: [upgrade_compatible_rust]
+    touches: ["Cargo.lock", "crates/codemap/Cargo.toml", "crates/codemap-graph/src/schema.rs", "crates/stele/Cargo.toml", "crates/codemap/tests/fixtures/calls_cargo/Cargo.lock", "publication/dependency-notices.json"]
+    text: "Given the refreshed lock, RustSec is clean, the release inventory matches the exact crate archives and their notices, and the repository's Rust and workspace CI checks pass."
+  }
+  change refresh_phpactor {
+    serves: [intent.fails_closed]
+    follows: [pin_current_phpactor]
+    touches: ["toolchain/php/composer.json", "toolchain/php/composer.lock", "benchmarks/php.json"]
+    text: "Given the updated operator, Composer audit passes, the labeled edges on ordinary PHP inputs remain intact, and CI's pinned Laravel template oracle passes."
+  }
+
+  decision pin_current_ci_action {
+    governs: [intent.answers_from_facts]
+    text: "Update the Ruby setup Action to the exact commit behind the current stable release and use the Ruby 4.0.10 security patch in both CI jobs."
+    rejected: "A floating tag would leave CI dependent on changes outside the repository."
+  }
+  change refresh_ruby_ci_action {
+    serves: [intent.answers_from_facts]
+    follows: [pin_current_ci_action]
+    touches: [".github/workflows/ci.yml"]
+    text: "Given the refreshed CI workflow, both jobs prepare their pinned Ruby version and pass all gates."
+  }
+
+  decision require_current_rust_patch {
+    governs: [intent.answers_from_facts]
+    text: "Use Rust 1.100.1, the current stable patch, for the repository and its pinned benchmark recipes."
+    rejected: "Update the repository toolchain alone and leave exact corpus lock digests and toolchain requirements stale."
+  }
+  change verify_current_rust_toolchain {
+    serves: [intent.answers_from_facts]
+    follows: [require_current_rust_patch]
+    touches: ["rust-toolchain.toml", "benchmarks/rust/ripgrep.json", "benchmarks/php/laravel.json"]
+    text: "The workspace and Rust and PHP benchmark contracts use the same toolchain pin, while their semantic label digests retain the reviewed source facts."
+  }
+}

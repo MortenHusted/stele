@@ -15,7 +15,7 @@
   },
   "tool_lock": {
     "path": "toolchain/php/composer.lock",
-    "sha256": "2fa2feb26b7597e8ab0fbcaffdca663b2f1166cd6fc051667f77499ed2e12289"
+    "sha256": "b177dc53b98e58a46500eaa9c28af81058e0cae647c61515f125118994b94f18"
   },
   "bundle_environment": "CODEMAP_PHP_TOOL_BUNDLE",
   "application_gate": [

@@ -42,7 +42,7 @@ fn the_binary_parses_ruby_with_the_prism_its_snapshots_name() {
         serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
     let tools = &snapshot["identity"]["tools"];
     assert_eq!(tools["ruby_parser"], "prism 2.1.0+4691667");
-    assert_eq!(tools["erb_parser"], "herb 0.11.2");
+    assert_eq!(tools["erb_parser"], "herb 0.11.3");
     assert_eq!(snapshot["report"]["parse_errors"], 0);
     assert!(snapshot["report"].get("observations").is_none());
 }
