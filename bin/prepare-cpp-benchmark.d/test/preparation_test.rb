@@ -55,7 +55,7 @@ class CppBenchmarkPreparationTest < Minitest::Test
   def test_sdk_and_operator_pins_refuse_drift
     preparation = CppBenchmarkPreparation.new
     Dir.mktmpdir do |root|
-      File.write(root + '/SDKSettings.json', JSON.generate('Version' => '27.0', 'CanonicalName' => 'macosx27.0'))
+      File.write(root + '/SDKSettings.json', JSON.generate('Version' => '27.2', 'CanonicalName' => 'macosx27.2'))
       preparation.verify_sdk(root)
       File.write(root + '/SDKSettings.json', JSON.generate('Version' => '26.0', 'CanonicalName' => 'macosx26.0'))
       assert_raises(ArgumentError) { preparation.verify_sdk(root) }
@@ -66,7 +66,8 @@ class CppBenchmarkPreparationTest < Minitest::Test
   def test_operator_dependencies_cannot_drift_behind_matching_llvm_images
     preparation = CppBenchmarkPreparation.new
     pins = preparation.contract.fetch('operator').fetch('image_pins')
-    names = pins.keys | %w[library/libz3.5.3.2.0.dylib library/libzstd.1.5.7.dylib]
+    dependency_names = %w[library/libz3.5.5.0.0.dylib library/libzstd.1.6.0.dylib]
+    names = pins.keys | dependency_names
     Dir.mktmpdir do |root|
       files = names.to_h do |name|
         path = File.join(root, name)
@@ -78,7 +79,7 @@ class CppBenchmarkPreparationTest < Minitest::Test
         [name, {'path' => path, 'sha256' => sha}]
       end
       preparation.verify_operator('files' => files)
-      %w[library/libz3.5.3.2.0.dylib library/libzstd.1.5.7.dylib].each do |name|
+      dependency_names.each do |name|
         path = files.fetch(name).fetch('path')
         bytes = File.read(path)
         File.write(path, 'changed dependency')

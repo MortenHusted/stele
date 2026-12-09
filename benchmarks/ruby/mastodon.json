@@ -68,7 +68,7 @@
   ],
   "tool_versions": {
     "ruby_lsp": "0.26.10",
-    "ruby": "ruby 4.0.7 ",
+    "ruby": "ruby 4.0.10 ",
     "rbs": "rbs 4.1.2"
   }
 }

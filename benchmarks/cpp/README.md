@@ -31,7 +31,7 @@ not a census of every call in the project.
 
 ## Preparation
 
-This recipe has been exercised on macOS arm64 with clangd 23.1.4. The descriptor
+This recipe has been exercised on macOS arm64 with clangd 23.1.7. The descriptor
 fixes the C++11 target profile. Linux extraction exists, but this public-corpus
 preparation recipe makes no Linux acceptance claim. Install Ruby with the TTY
 gems (`tty-option`, `tty-prompt`, `tty-command`), the repository's Rust toolchain,
@@ -40,16 +40,16 @@ application's CMake, build commands, tests or install scripts.
 
 Clone the public source and detach at `commit` from the descriptor. Set
 `remote.origin.url` to its exact `repository` URL. Keep the checkout clean.
-Use the Homebrew LLVM 23.1.4 `arm64_golden_gate` bottle at the standard
-`/opt/homebrew` prefix, with z3 5.3.2 and zstd 1.5.7_1. The descriptor records
+Use the Homebrew LLVM 23.1.7_1 `arm64_golden_gate` bottle at the standard
+`/opt/homebrew` prefix, with z3 5.5.0 and zstd 1.6.0. The descriptor records
 the immutable public formula URL, bottle URL/digest and installed image digests
 for clangd, LLVM, z3 and zstd. The bottle digest identifies the public source
 artifact; Homebrew relocates and re-signs the LLVM libraries when pouring it.
 The image pins match the installed bytes at `/opt/homebrew`; another prefix or
 manual archive extraction fails those pins by design. Preparation refuses a different
 compiler distribution. Select
-the Apple macOS 27.0 SDK (`SDKSettings.json`: `Version` 27.0, `CanonicalName`
-macosx27.0); another SDK requires a separately reviewed profile. The consumer
+the Apple macOS 27.2 SDK (`SDKSettings.json`: `Version` 27.2, `CanonicalName`
+macosx27.2); another SDK requires a separately reviewed profile. The consumer
 is the public LemmaSpec v0.4.2 arm64 release, whose commit, archive URL/digest,
 binary digest and version output are pinned and checked. Install those exact
 artifacts before running; the helpers download nothing.

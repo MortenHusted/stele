@@ -1,0 +1,15 @@
+plan ruby_runtime_security {
+  use "../intent/catalog.stele" as intent
+
+  decision require_current_ruby_patch {
+    governs: [intent.answers_from_facts]
+    text: "Use the Ruby 4.0.10 security patch for the public Ruby semantic operator. Keep the current ruby-lsp and RBS lock whose exact call labels are already established."
+    rejected: "Require Ruby LSP 0.26.11 together with the interpreter patch. Its existing trial missed a required accepted call edge."
+  }
+  change verify_patched_ruby_runtime {
+    serves: [intent.answers_from_facts]
+    follows: [require_current_ruby_patch]
+    touches: ["benchmarks/ruby/fizzy.json", "benchmarks/ruby/mastodon.json", "benchmarks/ruby/README.md"]
+    text: "The updated Ruby interpreter loads the canonical bundled gems and passes both existing public semantic corpora, including byte equality on independent checkout runs."
+  }
+}
