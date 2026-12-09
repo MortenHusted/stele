@@ -35,4 +35,16 @@ plan compatible_dependencies {
     touches: [".github/workflows/ci.yml"]
     text: "Given the refreshed CI workflow, both jobs prepare their pinned Ruby version and pass all gates."
   }
+
+  decision require_current_rust_patch {
+    governs: [intent.answers_from_facts]
+    text: "Use Rust 1.100.1, the current stable patch, for the repository and its pinned benchmark recipes."
+    rejected: "Update the repository toolchain alone and leave exact corpus lock digests and toolchain requirements stale."
+  }
+  change verify_current_rust_toolchain {
+    serves: [intent.answers_from_facts]
+    follows: [require_current_rust_patch]
+    touches: ["rust-toolchain.toml", "benchmarks/rust/ripgrep.json", "benchmarks/php/laravel.json"]
+    text: "The workspace and Rust and PHP benchmark contracts use the same toolchain pin, while their semantic label digests retain the reviewed source facts."
+  }
 }
