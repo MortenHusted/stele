@@ -62,12 +62,13 @@ stele code cycles --kinds calls --file snapshot.json                    # strong
 ```
 
 `--kinds` takes a comma list of `calls`, `contains`, `imports`,
-`implements`, `inherits` and `extends`; empty means all. On a structural
-snapshot, a query over `calls` alone exits 1 and says calls are
-unavailable. Every other answer that includes `calls` ends with a `calls:`
-line. It names the snapshot as structural or semantic, with its call-site
-counts and any parse errors. Pass that line on with the answer, and never
-report an absence of calls that the line does not support.
+`implements`, `inherits` and `extends`; empty means all. A query over
+`calls` alone needs a snapshot extracted with `--calls required`; on a
+structural snapshot it exits 1 and says calls are unavailable. Every other
+answer that includes `calls` ends with a `calls:` line. It names the
+snapshot as structural or semantic, with its call-site counts and any
+parse errors. Pass that line on with the answer, and never report an
+absence of calls that the line does not support.
 
 ## Compare commits
 
@@ -81,7 +82,9 @@ stele code history --out history --limit 40     # the structural change stream, 
 
 `stele code hotspots` (coupling by churn), `refactor` (cycles, hubs,
 god-symbols, orphans), `clusters` and `processes` are derived signals, not
-facts. Present them as places to look, never as findings.
+facts. Present them as places to look, never as findings. `processes`
+follows calls alone, so it too needs a snapshot extracted with
+`--calls required`; the other three end with the `calls:` line.
 
 ## Slop: what a change made harder to maintain
 
