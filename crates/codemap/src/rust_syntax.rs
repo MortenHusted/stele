@@ -331,7 +331,7 @@ impl<'a> Walker<'a> {
             "impl_item" => self.walk_impl(node, parent_idx, mod_stack),
             "use_declaration" => self.walk_use(node, mod_stack),
             "macro_definition" => self.walk_macro(node, parent_idx, mod_stack),
-            "call_expression" => self.walk_call(node),
+            "call_expression" => self.observe_call(node, "function"),
             "macro_invocation" => self.walk_macro_call(node),
             _ => {}
         }
@@ -551,27 +551,12 @@ impl<'a> Walker<'a> {
         });
     }
 
-    fn walk_call(&mut self, node: Node) {
-        if let Some((raw, name_start, path_root)) = node
-            .child_by_field_name("function")
-            .and_then(|func| self.called_name(func))
-        {
-            self.calls.push(RawCall {
-                raw_name: raw,
-                path_root,
-                span: ts_span(node),
-                name_start_byte: name_start,
-                receiver: ReceiverShape::Other,
-                scope: Vec::new(),
-                arguments: Vec::new(),
-            });
-        }
-    }
-
-    fn walk_macro_call(&mut self, node: Node) {
+    /// Record the call `node` makes, at the name its `field` holds: a
+    /// call's function or a macro's path.
+    fn observe_call(&mut self, node: Node, field: &str) {
         if let Some((raw_name, name_start_byte, path_root)) = node
-            .child_by_field_name("macro")
-            .and_then(|name| self.called_name(name))
+            .child_by_field_name(field)
+            .and_then(|callee| self.called_name(callee))
         {
             self.calls.push(RawCall {
                 raw_name,
@@ -583,6 +568,10 @@ impl<'a> Walker<'a> {
                 arguments: Vec::new(),
             });
         }
+    }
+
+    fn walk_macro_call(&mut self, node: Node) {
+        self.observe_call(node, "macro");
         // The grammar does not parse macro arguments, so the calls inside
         // `format!("{}", plural(n))` are tokens, not call expressions.
         for i in 0..node.child_count() {
@@ -1085,51 +1074,54 @@ mod tests {
         assert_eq!(call.path_root.as_deref(), Some("module"));
     }
 
-    fn observed<'f>(f: &'f RawFile, name: &str) -> &'f RawCall {
-        f.calls
-            .iter()
-            .find(|call| call.raw_name == name)
-            .unwrap_or_else(|| panic!("no call {name} in {:?}", f.calls))
-    }
-
-    #[test]
-    fn turbofish_calls_are_observed_at_the_called_name() {
-        let source = "fn main() { decode::<u8>(s); util::parse::<u8>(s); items.iter().collect::<Vec<_>>(); }";
+    /// Each `(raw name, text it starts at, path root)` is one observed call.
+    fn assert_observed_at(source: &str, expected: &[(&str, &str, Option<&str>)]) {
         let f = extract(source);
-        for (name, path_root) in [("decode", None), ("parse", Some("util")), ("collect", None)] {
-            let call = observed(&f, name);
-            assert_eq!(
-                call.name_start_byte,
-                source.find(&format!("{name}::<")).unwrap()
-            );
+        for &(name, at, path_root) in expected {
+            let call = f
+                .calls
+                .iter()
+                .find(|call| call.raw_name == name)
+                .unwrap_or_else(|| panic!("no call {name} in {:?}", f.calls));
+            assert_eq!(call.name_start_byte, source.find(at).unwrap(), "{name}");
             assert_eq!(call.path_root.as_deref(), path_root, "{name}");
         }
     }
 
     #[test]
+    fn turbofish_calls_are_observed_at_the_called_name() {
+        assert_observed_at(
+            "fn main() { decode::<u8>(s); util::parse::<u8>(s); items.iter().collect::<Vec<_>>(); }",
+            &[
+                ("decode", "decode", None),
+                ("parse", "parse", Some("util")),
+                ("collect", "collect", None),
+            ],
+        );
+    }
+
+    #[test]
     fn parenthesised_callees_are_observed_at_the_called_name() {
-        let source = "fn main() { (util::parse::<u8>)(s); (self.callback)(1); (|| 2)(); }";
-        let f = extract(source);
-        let parse = observed(&f, "parse");
-        assert_eq!(parse.name_start_byte, source.find("parse").unwrap());
-        assert_eq!(parse.path_root.as_deref(), Some("util"));
-        let callback = observed(&f, "callback");
-        assert_eq!(callback.name_start_byte, source.find("callback").unwrap());
-        let closure = observed(&f, "(|| 2)");
-        assert_eq!(closure.name_start_byte, source.find("(||").unwrap());
+        assert_observed_at(
+            "fn main() { (util::parse::<u8>)(s); (self.callback)(1); (|| 2)(); }",
+            &[
+                ("parse", "parse", Some("util")),
+                ("callback", "callback", None),
+                ("(|| 2)", "(||", None),
+            ],
+        );
     }
 
     #[test]
     fn path_qualified_macros_are_observed_at_their_name() {
-        let source = "fn main() { serde_json::json!({}); std::println!(\"x\"); vec![1]; }";
-        let f = extract(source);
-        let json = observed(&f, "json");
-        assert_eq!(json.name_start_byte, source.find("json!").unwrap());
-        assert_eq!(json.path_root.as_deref(), Some("serde_json"));
-        let println = observed(&f, "println");
-        assert_eq!(println.name_start_byte, source.find("println!").unwrap());
-        assert_eq!(println.path_root.as_deref(), Some("std"));
-        assert_eq!(observed(&f, "vec").path_root, None);
+        assert_observed_at(
+            "fn main() { serde_json::json!({}); std::println!(\"x\"); vec![1]; }",
+            &[
+                ("json", "json!", Some("serde_json")),
+                ("println", "println", Some("std")),
+                ("vec", "vec", None),
+            ],
+        );
     }
 
     #[test]
