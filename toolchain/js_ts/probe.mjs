@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { collectCandidates } from "./collect_candidates.mjs";
+import { collectCandidates, compilerOptionsForAnalysis } from "./collect_candidates.mjs";
 const bundle = path.dirname(fileURLToPath(import.meta.url));
 const ts = (await import(path.join(bundle, "node_modules/typescript/lib/typescript.js"))).default;
 const request = JSON.parse(fs.readFileSync(0, "utf8"));
@@ -54,7 +54,7 @@ if (loaded.error) throw new Error(ts.flattenDiagnosticMessageText(loaded.error.m
 const config = ts.parseJsonConfigFileContent(loaded.config, configHost, path.dirname(project), undefined, project);
 verifyHost();
 if (config.errors.length || config.projectReferences?.length) throw new Error("invalid or referenced project");
-const options = { ...config.options, noEmit: true };
+const options = compilerOptionsForAnalysis(ts, config.options);
 const host = ts.createCompilerHost(options, true);
 host.readFile = readFile;
 host.fileExists = configHost.fileExists;

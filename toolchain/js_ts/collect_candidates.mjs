@@ -1,6 +1,15 @@
 import path from "node:path";
 const inside = (p, base) => p === base || p.startsWith(base + path.sep);
 
+export function compilerOptionsForAnalysis(ts, options) {
+  const configured = { ...options, noEmit: true };
+  const legacyResolution = configured.baseUrl !== undefined || configured.moduleResolution === ts.ModuleResolutionKind.Node10;
+  if (legacyResolution && configured.ignoreDeprecations === undefined) {
+    configured.ignoreDeprecations = "6.0";
+  }
+  return configured;
+}
+
 export function collectCandidates({ ts, program, options, root, tools, reportFiles: selectedFiles, verifyHost }) {
   const checker = program.getTypeChecker();
   const fileLocations = new WeakMap();

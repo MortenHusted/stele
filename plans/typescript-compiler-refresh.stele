@@ -1,0 +1,15 @@
+plan typescript_compiler_refresh {
+  use "../intent/catalog.stele" as intent
+
+  decision retain_compiler_api {
+    governs: [intent.answers_from_facts]
+    text: "Require the published Node 22.24.0 security release. Use TypeScript 6.0.3, the newest published release line that exports the compiler API used by Stele. Retain explicitly configured project options. Suppress the TypeScript 6 deprecation diagnostics for the supported legacy module resolver when the project makes no explicit deprecation choice. Re-pin the compiler library inputs while keeping application inputs and call labels identical."
+    rejected: "Update to TypeScript 7.0.2. Its package does not expose createProgram or createCompilerHost."
+  }
+  change refresh_typescript_compiler {
+    serves: [intent.answers_from_facts]
+    follows: [retain_compiler_api]
+    touches: ["toolchain/js_ts/package-lock.json", "toolchain/js_ts/manifest.json", "benchmarks/js_ts/excalidraw.json", "benchmarks/js_ts/excalidraw-inputs.json", "toolchain/js_ts/collect_candidates.mjs", "toolchain/js_ts/resolve.mjs", "toolchain/js_ts/probe.mjs", "crates/codemap/src/js_ts_admission.rs", "crates/codemap/src/js_ts_semantic.rs", "toolchain/linux/js_ts_helper_fixture.c"]
+    text: "Given the refreshed bundle, its compiler digest and versions match the accepted operator policy and the same public Excalidraw source and oracle still pass."
+  }
+}
