@@ -6,9 +6,11 @@ synthetic call oracle. Ripgrep is MIT OR Unlicense; `LICENSE.ripgrep` preserves
 its upstream MIT notice. The oracle contains symbol/span/hash metadata, not
 copied function bodies. Fetch the source separately and retain its notices.
 
-`ripgrep-oracle.json` was labelled from public source and syntax-only anchors,
-then independently reviewed before the first rust-analyzer query. Its 13
-complete production callers cover escaping, pattern loading, receiver methods,
+The selected callers in `ripgrep-oracle.json` were labelled from public source
+and syntax-only anchors, then independently reviewed before the first
+rust-analyzer query. The category labels came later and are described under
+[Call-site category labels](#call-site-category-labels). The 13 complete
+production callers cover escaping, pattern loading, receiver methods,
 associated functions and cross-crate calls through workspace re-exports.
 All 17 required source-span edges must match exactly, with no extra selected
 edges. Four explicit wrong-target decoys and three local-closure sites must
@@ -115,3 +117,73 @@ real local trait. Such an omitted relation is not a negative runtime claim.
 The source-reviewed control retains required local, qualified, alias and
 same-name trait cases alongside foreign-name decoys. The public call oracle
 and its acceptance thresholds stay unchanged.
+
+## Call-site category labels
+
+`ripgrep-oracle.json` also labels call sites with the category they should
+have. A category says why a Rust call is or is not resolved. The labels use
+the meanings in `plans/rust-call-sites.stele`. The extractor does not assign
+all of them to Rust yet, so a label says what the right answer is, not what a
+snapshot holds today.
+
+The labels come from two independent readings of the pinned source. Neither
+reader consulted a resolver answer, and the second did not see the first
+reader's labels. The owner then reviewed every label and decided the sites
+that the readings or the category definitions left open. When a label and
+rust-analyzer disagree, that is a finding to report. A label changes only
+after the owner reviews the change.
+
+`category_sites` holds 59 sites:
+
+| Label | Sites |
+| --- | ---: |
+| `Unsupported` | 17 |
+| `Unmapped` | 11 |
+| `Inactive` | 10 |
+| `Unprofiled` | 8 |
+| `Resolved` | 7 |
+| `StandardLibrary` | 4 |
+| `Resolved` or `Unsupported` | 1 |
+| Neither `Unmapped` nor `Unsupported` | 1 |
+
+Each entry holds the path, span and called name of the site, the categories
+it accepts or the ones it rejects, and a reason that cites the deciding source
+lines. An entry that accepts `Resolved` also names the callee. The `Inactive`
+labels hold for 64-bit macOS and Linux targets with default features.
+
+The site with two categories is `io::Error::error_message(err)` at
+`crates/searcher/src/sink.rs:557`. Its target is the implementation in this
+repository, but a definition query may answer with the trait's declaration,
+which has no body. The site that only rejects categories is `Config::default()`
+at `crates/core/search.rs:58`. That implementation is written by hand, so the
+call is neither a derive nor a required trait method.
+
+The gate requires each of these sites to appear exactly once as an
+observation, with its called name. It does not fail on a category. Under
+`category_sites`, the result reports how many sites are labelled and lists
+each one whose category differs from its label or whose call resolves to
+another callee. As the extractor learns to assign a category, the plan turns
+the labels for it into requirements. Callees are compared by symbol key. The
+two `Dir::link_dir` methods in `tests/util.rs`, one for Windows and one for
+other systems, share a key, so the gate cannot tell them apart.
+
+`unrecorded_sites` lists two `#[cfg(..)]` attributes among the arguments of a
+`vec!` in `crates/printer/src/color.rs`. An attribute calls nothing, but the
+extractor records both as call sites today. The gate does not read this list
+yet. The next change in the plan stops recording them and makes the gate
+require their absence.
+
+Ripgrep offers no site to label for these shapes, so the changes that add the
+categories need synthetic fixtures for them:
+
+- `Failed`. Source alone cannot show that rust-analyzer will answer with
+  nothing, and no call names a method that an active procedural macro
+  generates.
+- `Inactive` through a gate on an inline module. Every such gate in ripgrep is
+  `cfg(test)`, which is active. A gate on a `mod` declaration is labelled.
+- `Unsupported` through a plain `let`, a `for` binding or a closure's own
+  parameter.
+- `Unsupported` through an `impl Trait` receiver of a repository trait.
+  `impl Fn` parameters are labelled.
+- `Unprofiled` outside `fuzz/`. All eight labels are in the one file that no
+  Cargo target of the workspace reaches.
