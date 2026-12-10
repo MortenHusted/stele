@@ -1,5 +1,7 @@
 //! Live checks of the fixed rust-analyzer policy, with executable positive controls.
 
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
 use std::process::Command;
 
 use codemap::schema::{EdgeKind, Language};
@@ -65,4 +67,87 @@ fn semantic_extraction_does_not_execute_build_scripts_or_proc_macros() {
         }),
         "the refusal check must still produce a resolved ordinary call"
     );
+
+    for setting in [
+        "[build]\nrustc = \"tools/rustc\"\n",
+        "[build]\nrustc-wrapper = \"tools/rustc\"\n",
+        "[build]\nrustc-workspace-wrapper = \"tools/rustc\"\n",
+        "[env]\nPATH = { value = \"tools\", relative = true, force = true }\n",
+    ] {
+        assert_configured_program_runs_only_under_cargo(setting);
+    }
+}
+
+/// `setting` makes Cargo start `tools/rustc`, which records that it ran.
+fn assert_configured_program_runs_only_under_cargo(setting: &str) {
+    let control = repo_with_cargo_config(setting);
+    let mut cargo = Command::new("cargo");
+    cargo
+        .args(["check", "--offline"])
+        .current_dir(&control)
+        .env("CARGO_HOME", control.join("target/cargo-home"))
+        .env_remove("RUSTC_WRAPPER")
+        .env_remove("RUSTC_WORKSPACE_WRAPPER")
+        .env_remove("RUSTC");
+    if setting.starts_with("[env]") {
+        // Under rustup, Cargo reads this `PATH` only to find a bare name.
+        cargo.env("RUSTC", "rustc");
+    }
+    cargo.output().expect("run configured positive control");
+    assert!(
+        control.join("tools/rustc.ran").is_file(),
+        "Cargo must run the configured program: {setting}"
+    );
+
+    let repo = repo_with_cargo_config(setting);
+    let snapshot = extract(&ExtractOptions {
+        path: repo.clone(),
+        calls_required: true,
+        measures: false,
+        twins: false,
+        language: Language::Rust,
+    });
+    assert!(
+        !repo.join("tools/rustc.ran").exists(),
+        "extraction ran the configured program: {setting}"
+    );
+    let snapshot = snapshot.expect("semantic extraction with a configured program");
+    assert!(
+        snapshot
+            .edges
+            .iter()
+            .any(|edge| edge.kind == EdgeKind::Calls),
+        "extraction must still resolve a call: {setting}"
+    );
+}
+
+fn repo_with_cargo_config(setting: &str) -> PathBuf {
+    let files = [
+        (
+            "Cargo.toml",
+            "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        ),
+        (
+            "Cargo.lock",
+            "version = 4\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\n",
+        ),
+        (".gitignore", "/target\n*.ran\n"),
+        (".cargo/config.toml", setting),
+        (
+            "src/lib.rs",
+            "pub fn value() -> u32 { 7 }\npub fn caller() -> u32 { value() }\n",
+        ),
+        ("tools/rustc", "#!/bin/sh\n: > \"$0.ran\"\nexit 1\n"),
+    ]
+    .map(|(path, content)| (path.to_owned(), content.to_owned()));
+    let repo = common::make_repo_with(&files).expect("create configured fixture");
+    std::fs::set_permissions(repo.join("tools/rustc"), PermissionsExt::from_mode(0o755))
+        .expect("make the configured program executable");
+    let commit = Command::new("git")
+        .args(["commit", "--quiet", "--all", "--amend", "--no-edit"])
+        .current_dir(&repo)
+        .status()
+        .expect("commit the executable bit");
+    assert!(commit.success());
+    repo
 }
