@@ -1,7 +1,7 @@
 {
   "application_oracle": {
     "path": "benchmarks/rust/ripgrep-oracle.json",
-    "sha256": "019d0c7482f72678334b7bcb3c783eedaa3268fa3fe6b698ea127b231534c1b2"
+    "sha256": "33ec52c4b29015f66026df6387bcd98a4c1b7cf984ba4498a63994cf280a34e0"
   },
   "commit": "e89fff89ac9af12e8d4ce9d5fd07beb408ca730f",
   "components": [

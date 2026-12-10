@@ -171,6 +171,962 @@
       "symbol_key": "rust:crates/cli/src/process.rs#stderr_to_command_error"
     }
   ],
+  "category_sites": [
+    {
+      "accepts": [
+        "Resolved"
+      ],
+      "callee": "rust:build.rs#set_git_revision_hash",
+      "path": "build.rs",
+      "raw_name": "set_git_revision_hash",
+      "reason": "Cargo finds this file as the root package's build script at Cargo.toml:25, and the callee is the function at build.rs:36.",
+      "span": {
+        "end_byte": 39,
+        "end_col": 27,
+        "end_line": 2,
+        "start_byte": 16,
+        "start_col": 4,
+        "start_line": 2
+      }
+    },
+    {
+      "accepts": [
+        "Resolved"
+      ],
+      "callee": "rust:crates/cli/src/hostname.rs#gethostname",
+      "path": "crates/cli/src/hostname.rs",
+      "raw_name": "gethostname",
+      "reason": "The block is gated by `#[cfg(unix)]` at crates/cli/src/hostname.rs:22, which is true on macOS and Linux, and the callee is the function at crates/cli/src/hostname.rs:36.",
+      "span": {
+        "end_byte": 803,
+        "end_col": 21,
+        "end_line": 24,
+        "start_byte": 790,
+        "start_col": 8,
+        "start_line": 24
+      }
+    },
+    {
+      "accepts": [
+        "Inactive"
+      ],
+      "path": "crates/cli/src/lib.rs",
+      "raw_name": "debug",
+      "reason": "The nested function `imp` is gated by `#[cfg(windows)]` at crates/cli/src/lib.rs:218.",
+      "span": {
+        "end_byte": 9001,
+        "end_col": 17,
+        "end_line": 228,
+        "start_byte": 8782,
+        "start_col": 16,
+        "start_line": 224
+      }
+    },
+    {
+      "accepts": [
+        "Resolved"
+      ],
+      "callee": "rust:crates/core/flags/mod.rs#name_short",
+      "path": "crates/core/flags/complete/bash.rs",
+      "raw_name": "name_short",
+      "reason": "The trait gives this method a body at crates/core/flags/mod.rs:81, so the call stays Resolved to that default body. The receiver comes from `FLAGS: &[&dyn Flag]` at crates/core/flags/defs.rs:44, so a flag's own override may run instead.",
+      "span": {
+        "end_byte": 1513,
+        "end_col": 46,
+        "end_line": 69,
+        "start_byte": 1496,
+        "start_col": 29,
+        "start_line": 69
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/core/flags/complete/bash.rs",
+      "raw_name": "name_long",
+      "reason": "The receiver is an element of `FLAGS: &[&dyn Flag]` at crates/core/flags/defs.rs:44, bound at crates/core/flags/complete/bash.rs:83, and the trait declares the method without a body at crates/core/flags/mod.rs:89.",
+      "span": {
+        "end_byte": 2212,
+        "end_col": 51,
+        "end_line": 90,
+        "start_byte": 2201,
+        "start_col": 40,
+        "start_line": 90
+      }
+    },
+    {
+      "accepts": [
+        "Unmapped"
+      ],
+      "path": "crates/core/flags/defs.rs",
+      "raw_name": "mkctx",
+      "reason": "The callee is the closure literal bound at crates/core/flags/defs.rs:195.",
+      "span": {
+        "end_byte": 4758,
+        "end_col": 23,
+        "end_line": 205,
+        "start_byte": 4750,
+        "start_col": 15,
+        "start_line": 205
+      }
+    },
+    {
+      "accepts": [
+        "Inactive"
+      ],
+      "path": "crates/core/flags/defs.rs",
+      "raw_name": "parseformat",
+      "reason": "The `assert_eq!` statement is gated by `#[cfg(windows)]` at crates/core/flags/defs.rs:3061. The callee is a closure bound at crates/core/flags/defs.rs:3053, but code that is compiled out is Inactive whatever it calls.",
+      "span": {
+        "end_byte": 95454,
+        "end_col": 43,
+        "end_line": 3062,
+        "start_byte": 95426,
+        "start_col": 15,
+        "start_line": 3062
+      }
+    },
+    {
+      "accepts": [
+        "Unmapped"
+      ],
+      "path": "crates/core/flags/doc/man.rs",
+      "raw_name": "write",
+      "reason": "The callee is the `macro_rules! write` at crates/core/flags/doc/man.rs:14, which shadows the std macro in this file.",
+      "span": {
+        "end_byte": 1499,
+        "end_col": 38,
+        "end_line": 49,
+        "start_byte": 1469,
+        "start_col": 8,
+        "start_line": 49
+      }
+    },
+    {
+      "accepts": [
+        "StandardLibrary"
+      ],
+      "path": "crates/core/flags/doc/mod.rs",
+      "raw_name": "find",
+      "reason": "The receiver is `doc: &str` at crates/core/flags/doc/mod.rs:19, so the callee is `str::find` and not the macro at crates/matcher/src/interpolate.rs:149.",
+      "span": {
+        "end_byte": 870,
+        "end_col": 50,
+        "end_line": 25,
+        "start_byte": 849,
+        "start_col": 29,
+        "start_line": 25
+      }
+    },
+    {
+      "accepts": [
+        "StandardLibrary"
+      ],
+      "path": "crates/core/flags/doc/version.rs",
+      "raw_name": "writeln",
+      "reason": "The `macro_rules! writeln` at crates/core/flags/doc/man.rs:21 stays inside its module, because `mod man` at crates/core/flags/doc/mod.rs:6 has no `#[macro_use]`.",
+      "span": {
+        "end_byte": 1185,
+        "end_col": 41,
+        "end_line": 35,
+        "start_byte": 1148,
+        "start_col": 4,
+        "start_line": 35
+      }
+    },
+    {
+      "accepts": [
+        "Inactive"
+      ],
+      "path": "crates/core/flags/hiargs.rs",
+      "raw_name": "PCRE2",
+      "reason": "The block is gated by `#[cfg(feature = \"pcre2\")]` at crates/core/flags/hiargs.rs:412, and the root package declares that feature at Cargo.toml:72 without a `default` list. The callee is an enum variant, but code that is compiled out is Inactive whatever it calls.",
+      "span": {
+        "end_byte": 17293,
+        "end_col": 39,
+        "end_line": 447,
+        "start_byte": 17269,
+        "start_col": 15,
+        "start_line": 447
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/core/flags/hiargs.rs",
+      "raw_name": "get",
+      "reason": "The callee is the parameter `get: impl Fn(..)` at crates/core/flags/hiargs.rs:773, captured by the closure at crates/core/flags/hiargs.rs:775.",
+      "span": {
+        "end_byte": 30060,
+        "end_col": 67,
+        "end_line": 776,
+        "start_byte": 30053,
+        "start_col": 60,
+        "start_line": 776
+      }
+    },
+    {
+      "accepts": [
+        "Unmapped"
+      ],
+      "path": "crates/core/flags/parse.rs",
+      "raw_name": "Ok",
+      "reason": "The callee is the variant `ParseResult::Ok` at crates/core/flags/parse.rs:29, not the std `Result::Ok`.",
+      "span": {
+        "end_byte": 1616,
+        "end_col": 37,
+        "end_line": 51,
+        "start_byte": 1597,
+        "start_col": 18,
+        "start_line": 51
+      }
+    },
+    {
+      "accepts": [
+        "Unmapped"
+      ],
+      "path": "crates/core/flags/parse.rs",
+      "raw_name": "default",
+      "reason": "`LowArgs` gets `default` from the derive at crates/core/flags/lowargs.rs:32 on the struct at crates/core/flags/lowargs.rs:33.",
+      "span": {
+        "end_byte": 2325,
+        "end_col": 36,
+        "end_line": 71,
+        "start_byte": 2307,
+        "start_col": 18,
+        "start_line": 71
+      }
+    },
+    {
+      "accepts": [
+        "StandardLibrary"
+      ],
+      "path": "crates/core/flags/parse.rs",
+      "raw_name": "Ok",
+      "reason": "The function returns `anyhow::Result` at crates/core/flags/parse.rs:141 and the file never imports the variants of `ParseResult`, so this is the prelude `Ok` and not the variant at crates/core/flags/parse.rs:29.",
+      "span": {
+        "end_byte": 5425,
+        "end_col": 12,
+        "end_line": 144,
+        "start_byte": 5417,
+        "start_col": 4,
+        "start_line": 144
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/core/flags/parse.rs",
+      "raw_name": "update",
+      "reason": "The receiver field is `&'static dyn Flag` at crates/core/flags/parse.rs:330, and the trait declares the method without a body at crates/core/flags/mod.rs:177 to crates/core/flags/mod.rs:181.",
+      "span": {
+        "end_byte": 11263,
+        "end_col": 36,
+        "end_line": 286,
+        "start_byte": 11218,
+        "start_col": 12,
+        "start_line": 285
+      }
+    },
+    {
+      "path": "crates/core/search.rs",
+      "raw_name": "default",
+      "reason": "`Config` implements `Default` by hand at crates/core/search.rs:27 with a body at crates/core/search.rs:28, so no derive makes this site Unmapped.",
+      "rejects": [
+        "Unmapped",
+        "Unsupported"
+      ],
+      "span": {
+        "end_byte": 1928,
+        "end_col": 55,
+        "end_line": 58,
+        "start_byte": 1911,
+        "start_col": 38,
+        "start_line": 58
+      }
+    },
+    {
+      "accepts": [
+        "Unmapped"
+      ],
+      "path": "crates/core/search.rs",
+      "raw_name": "clone",
+      "reason": "The receiver field is a `BinaryDetection` at crates/core/search.rs:24, which gets `clone` from the derive at crates/searcher/src/searcher/mod.rs:54 on the struct at crates/searcher/src/searcher/mod.rs:55.",
+      "span": {
+        "end_byte": 8619,
+        "end_col": 47,
+        "end_line": 250,
+        "start_byte": 8584,
+        "start_col": 12,
+        "start_line": 250
+      }
+    },
+    {
+      "accepts": [
+        "Inactive"
+      ],
+      "path": "crates/core/search.rs",
+      "raw_name": "search_path",
+      "reason": "The match arm is gated by `#[cfg(feature = \"pcre2\")]` at crates/core/search.rs:348, and the root package declares that feature at Cargo.toml:72 without a `default` list.",
+      "span": {
+        "end_byte": 12295,
+        "end_col": 67,
+        "end_line": 349,
+        "start_byte": 12256,
+        "start_col": 28,
+        "start_line": 349
+      }
+    },
+    {
+      "accepts": [
+        "Unmapped"
+      ],
+      "path": "crates/globset/src/glob.rs",
+      "raw_name": "matches",
+      "reason": "The callee is the `macro_rules! matches` at crates/globset/src/glob.rs:1143 in the same test module.",
+      "span": {
+        "end_byte": 52956,
+        "end_col": 49,
+        "end_line": 1478,
+        "start_byte": 52911,
+        "start_col": 4,
+        "start_line": 1478
+      }
+    },
+    {
+      "accepts": [
+        "Inactive"
+      ],
+      "path": "crates/globset/src/serde_impl.rs",
+      "raw_name": "new",
+      "reason": "The only declaration of this file, at crates/globset/src/lib.rs:143, is gated by `#[cfg(feature = \"serde1\")]` at crates/globset/src/lib.rs:142, and the default list at crates/globset/Cargo.toml:44 holds only `log`.",
+      "span": {
+        "end_byte": 1370,
+        "end_col": 47,
+        "end_line": 61,
+        "start_byte": 1349,
+        "start_col": 26,
+        "start_line": 61
+      }
+    },
+    {
+      "accepts": [
+        "Unmapped"
+      ],
+      "path": "crates/ignore/src/dir.rs",
+      "raw_name": "git_dir_path",
+      "reason": "The callee is the closure literal bound at crates/ignore/src/dir.rs:1060.",
+      "span": {
+        "end_byte": 38200,
+        "end_col": 32,
+        "end_line": 1061,
+        "start_byte": 38186,
+        "start_col": 18,
+        "start_line": 1061
+      }
+    },
+    {
+      "accepts": [
+        "Inactive"
+      ],
+      "path": "crates/ignore/src/pathutil.rs",
+      "raw_name": "is_hidden",
+      "reason": "The enclosing function is gated by `#[cfg(windows)]` at crates/ignore/src/pathutil.rs:27.",
+      "span": {
+        "end_byte": 1213,
+        "end_col": 55,
+        "end_line": 36,
+        "start_byte": 1169,
+        "start_col": 11,
+        "start_line": 36
+      }
+    },
+    {
+      "accepts": [
+        "Inactive"
+      ],
+      "path": "crates/ignore/src/pathutil.rs",
+      "raw_name": "file_name",
+      "reason": "The enclosing function is gated by `#[cfg(not(any(unix, windows)))]` at crates/ignore/src/pathutil.rs:50.",
+      "span": {
+        "end_byte": 1688,
+        "end_col": 46,
+        "end_line": 52,
+        "start_byte": 1666,
+        "start_col": 24,
+        "start_line": 52
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/ignore/src/walk.rs",
+      "raw_name": "cmp",
+      "reason": "The callee is bound by the `match` pattern at crates/ignore/src/walk.rs:615 to the `Arc<dyn Fn>` stored in the variant at crates/ignore/src/walk.rs:515.",
+      "span": {
+        "end_byte": 19627,
+        "end_col": 69,
+        "end_line": 617,
+        "start_byte": 19594,
+        "start_col": 36,
+        "start_line": 617
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/ignore/src/walk.rs",
+      "raw_name": "filter",
+      "reason": "The callee is bound by the `if let` pattern at crates/ignore/src/walk.rs:1123 to the `Arc<dyn Fn>` stored in the struct at crates/ignore/src/walk.rs:520.",
+      "span": {
+        "end_byte": 38174,
+        "end_col": 27,
+        "end_line": 1124,
+        "start_byte": 38163,
+        "start_col": 16,
+        "start_line": 1124
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/ignore/src/walk.rs",
+      "raw_name": "builder",
+      "reason": "The callee is the function value in the field declared at crates/ignore/src/walk.rs:1319. Whoever builds the struct chooses that value, so the source at the call does not fix the target.",
+      "span": {
+        "end_byte": 45087,
+        "end_col": 38,
+        "end_line": 1326,
+        "start_byte": 45071,
+        "start_col": 22,
+        "start_line": 1326
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/ignore/src/walk.rs",
+      "raw_name": "visitor",
+      "reason": "The callee is the function value in the field declared at crates/ignore/src/walk.rs:1335. Whoever builds the struct chooses that value, so the source at the call does not fix the target.",
+      "span": {
+        "end_byte": 45438,
+        "end_col": 29,
+        "end_line": 1340,
+        "start_byte": 45417,
+        "start_col": 8,
+        "start_line": 1340
+      }
+    },
+    {
+      "accepts": [
+        "Resolved"
+      ],
+      "callee": "rust:crates/ignore/src/walk.rs#WalkParallel::visit",
+      "path": "crates/ignore/src/walk.rs",
+      "raw_name": "visit",
+      "reason": "The receiver is `WalkParallel`, whose impl starts at crates/ignore/src/walk.rs:1365 and defines its own `visit` at crates/ignore/src/walk.rs:1393; it is not the required `ParallelVisitor::visit` at crates/ignore/src/walk.rs:1315.",
+      "span": {
+        "end_byte": 46548,
+        "end_col": 51,
+        "end_line": 1373,
+        "start_byte": 46505,
+        "start_col": 8,
+        "start_line": 1373
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/ignore/src/walk.rs",
+      "raw_name": "visit",
+      "reason": "The receiver field is `Box<dyn ParallelVisitor>` at crates/ignore/src/walk.rs:1657, and the trait declares the method without a body at crates/ignore/src/walk.rs:1315.",
+      "span": {
+        "end_byte": 61014,
+        "end_col": 57,
+        "end_line": 1755,
+        "start_byte": 60981,
+        "start_col": 24,
+        "start_line": 1755
+      }
+    },
+    {
+      "accepts": [
+        "StandardLibrary"
+      ],
+      "path": "crates/ignore/src/walk.rs",
+      "raw_name": "replace",
+      "reason": "The branch at crates/ignore/src/walk.rs:2148 tests the expression `cfg!(windows)`, which removes no code, so it is still compiled. The receiver is `unix: &str` at crates/ignore/src/walk.rs:2147.",
+      "span": {
+        "end_byte": 73963,
+        "end_col": 50,
+        "end_line": 2148,
+        "start_byte": 73940,
+        "start_col": 27,
+        "start_line": 2148
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/matcher/src/interpolate.rs",
+      "raw_name": "append",
+      "reason": "The callee is the parameter at crates/matcher/src/interpolate.rs:16, whose type is bounded by `FnMut` at crates/matcher/src/interpolate.rs:20.",
+      "span": {
+        "end_byte": 1740,
+        "end_col": 44,
+        "end_line": 47,
+        "start_byte": 1726,
+        "start_col": 30,
+        "start_line": 47
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/matcher/src/lib.rs",
+      "raw_name": "find_at",
+      "reason": "The receiver is `self` inside the trait's own default body at crates/matcher/src/lib.rs:621, so the implementor chooses the target. The trait declares the method without a body at crates/matcher/src/lib.rs:571 to crates/matcher/src/lib.rs:575.",
+      "span": {
+        "end_byte": 21051,
+        "end_col": 33,
+        "end_line": 622,
+        "start_byte": 21026,
+        "start_col": 8,
+        "start_line": 622
+      }
+    },
+    {
+      "accepts": [
+        "Resolved"
+      ],
+      "callee": "rust:crates/matcher/tests/util.rs#RegexMatcher::new_captures",
+      "path": "crates/matcher/tests/test_matcher.rs",
+      "raw_name": "new_captures",
+      "reason": "The receiver comes from `matcher` at crates/matcher/tests/test_matcher.rs:83, which returns `RegexMatcher` at crates/matcher/tests/test_matcher.rs:8, and that type's own impl defines the method at crates/matcher/tests/util.rs:39.",
+      "span": {
+        "end_byte": 2277,
+        "end_col": 41,
+        "end_line": 89,
+        "start_byte": 2255,
+        "start_col": 19,
+        "start_line": 89
+      }
+    },
+    {
+      "accepts": [
+        "Inactive"
+      ],
+      "path": "crates/printer/src/color.rs",
+      "raw_name": "parse",
+      "reason": "The array element is gated by `#[cfg(windows)]` at crates/printer/src/color.rs:14, which stands among the arguments of `vec!`.",
+      "span": {
+        "end_byte": 573,
+        "end_col": 30,
+        "end_line": 15,
+        "start_byte": 566,
+        "start_col": 23,
+        "start_line": 15
+      }
+    },
+    {
+      "accepts": [
+        "Unmapped"
+      ],
+      "path": "crates/printer/src/hyperlink/mod.rs",
+      "raw_name": "Text",
+      "reason": "A tuple pattern inside macro arguments has the same tokens as a constructor call, so it stays recorded. It names the variant at crates/printer/src/hyperlink/mod.rs:519.",
+      "span": {
+        "end_byte": 14546,
+        "end_col": 63,
+        "end_line": 453,
+        "start_byte": 14539,
+        "start_col": 56,
+        "start_line": 453
+      }
+    },
+    {
+      "accepts": [
+        "Unmapped"
+      ],
+      "path": "crates/printer/src/hyperlink/mod.rs",
+      "raw_name": "HyperlinkPath",
+      "reason": "The callee is the constructor of the tuple struct at crates/printer/src/hyperlink/mod.rs:710.",
+      "span": {
+        "end_byte": 33302,
+        "end_col": 29,
+        "end_line": 926,
+        "start_byte": 33281,
+        "start_col": 8,
+        "start_line": 926
+      }
+    },
+    {
+      "accepts": [
+        "Unmapped"
+      ],
+      "path": "crates/printer/src/hyperlink/mod.rs",
+      "raw_name": "InvalidVariable",
+      "reason": "The callee is the variant at crates/printer/src/hyperlink/mod.rs:300, imported by the `use` at crates/printer/src/hyperlink/mod.rs:1029.",
+      "span": {
+        "end_byte": 38716,
+        "end_col": 52,
+        "end_line": 1087,
+        "start_byte": 38680,
+        "start_col": 16,
+        "start_line": 1087
+      }
+    },
+    {
+      "accepts": [
+        "Inactive"
+      ],
+      "path": "crates/printer/src/hyperlink/mod.rs",
+      "raw_name": "convert",
+      "reason": "The enclosing test is gated by `#[cfg(windows)]` at crates/printer/src/hyperlink/mod.rs:1096. The callee is a closure bound at crates/printer/src/hyperlink/mod.rs:1098, but code that is compiled out is Inactive whatever it calls.",
+      "span": {
+        "end_byte": 39187,
+        "end_col": 46,
+        "end_line": 1105,
+        "start_byte": 39160,
+        "start_col": 19,
+        "start_line": 1105
+      }
+    },
+    {
+      "accepts": [
+        "Resolved"
+      ],
+      "callee": "rust:crates/printer/src/jsont.rs#base64_standard",
+      "path": "crates/printer/src/jsont.rs",
+      "raw_name": "base64_standard",
+      "reason": "The module is gated by `#[cfg(feature = \"serde\")]` at crates/printer/src/lib.rs:97, which the default list at crates/printer/Cargo.toml:18 turns on, and the callee is the function at crates/printer/src/jsont.rs:231.",
+      "span": {
+        "end_byte": 7256,
+        "end_col": 70,
+        "end_line": 216,
+        "start_byte": 7234,
+        "start_col": 48,
+        "start_line": 216
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/printer/src/util.rs",
+      "raw_name": "new_captures",
+      "reason": "The receiver is `matcher: &M` at crates/printer/src/util.rs:146, bounded by `Matcher` at crates/printer/src/util.rs:37, and the trait declares the method without a body at crates/matcher/src/lib.rs:583.",
+      "span": {
+        "end_byte": 5131,
+        "end_col": 38,
+        "end_line": 149,
+        "start_byte": 5109,
+        "start_col": 16,
+        "start_line": 149
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/printer/src/util.rs",
+      "raw_name": "matched",
+      "reason": "The callee is the parameter at crates/printer/src/util.rs:478, whose type is bounded by `FnMut` at crates/printer/src/util.rs:482; it is not the trait method `Sink::matched` at crates/searcher/src/sink.rs:124.",
+      "span": {
+        "end_byte": 18333,
+        "end_col": 22,
+        "end_line": 527,
+        "start_byte": 18323,
+        "start_col": 12,
+        "start_line": 527
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/searcher/src/searcher/core.rs",
+      "raw_name": "error_message",
+      "reason": "The generic `S::Error`, bounded by `SinkError` at crates/searcher/src/sink.rs:109, picks the impl, and the trait declares the method without a body at crates/searcher/src/sink.rs:21.",
+      "span": {
+        "end_byte": 3464,
+        "end_col": 56,
+        "end_line": 132,
+        "start_byte": 3436,
+        "start_col": 28,
+        "start_line": 132
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/searcher/src/searcher/core.rs",
+      "raw_name": "matched",
+      "reason": "The receiver field has the type parameter `S` at crates/searcher/src/searcher/core.rs:25, bounded by `Sink` at crates/searcher/src/searcher/core.rs:39, and the trait declares the method without a body at crates/searcher/src/sink.rs:124 to crates/searcher/src/sink.rs:128.",
+      "span": {
+        "end_byte": 17372,
+        "end_col": 9,
+        "end_line": 546,
+        "start_byte": 17005,
+        "start_col": 24,
+        "start_line": 536
+      }
+    },
+    {
+      "accepts": [
+        "Resolved",
+        "Unsupported"
+      ],
+      "callee": "rust:crates/searcher/src/sink.rs#io::Error::error_message",
+      "path": "crates/searcher/src/sink.rs",
+      "raw_name": "error_message",
+      "reason": "The path names `io::Error`, so the target is the method in that type's own impl at crates/searcher/src/sink.rs:43. A definition query may return the trait's declaration without a body at crates/searcher/src/sink.rs:21 instead, and Unsupported is accepted for that answer.",
+      "span": {
+        "end_byte": 19178,
+        "end_col": 68,
+        "end_line": 557,
+        "start_byte": 19149,
+        "start_col": 39,
+        "start_line": 557
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/searcher/src/sink.rs",
+      "raw_name": "0",
+      "reason": "The callee is the function value in the field of the tuple struct at crates/searcher/src/sink.rs:540. Whoever builds the struct chooses that value, so the source at the call does not fix the target.",
+      "span": {
+        "end_byte": 19525,
+        "end_col": 43,
+        "end_line": 566,
+        "start_byte": 19494,
+        "start_col": 12,
+        "start_line": 566
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/searcher/src/sink.rs",
+      "raw_name": "0",
+      "reason": "The callee is the function value in the field of the tuple struct at crates/searcher/src/sink.rs:588. Whoever builds the struct chooses that value, so the source at the call does not fix the target.",
+      "span": {
+        "end_byte": 21682,
+        "end_col": 43,
+        "end_line": 620,
+        "start_byte": 21651,
+        "start_col": 12,
+        "start_line": 620
+      }
+    },
+    {
+      "accepts": [
+        "Unsupported"
+      ],
+      "path": "crates/searcher/src/sink.rs",
+      "raw_name": "0",
+      "reason": "The callee is the function value in the field of the tuple struct at crates/searcher/src/sink.rs:638. Whoever builds the struct chooses that value, so the source at the call does not fix the target.",
+      "span": {
+        "end_byte": 23104,
+        "end_col": 46,
+        "end_line": 660,
+        "start_byte": 23070,
+        "start_col": 12,
+        "start_line": 660
+      }
+    },
+    {
+      "accepts": [
+        "Unprofiled"
+      ],
+      "path": "fuzz/fuzz_targets/fuzz_glob.rs",
+      "raw_name": "fuzz_target",
+      "reason": "The root workspace `members` list at Cargo.toml:40 names no fuzz package, and fuzz/Cargo.toml:15 opens a separate workspace for the only target that reaches this file, fuzz/Cargo.toml:23.",
+      "span": {
+        "end_byte": 507,
+        "end_col": 2,
+        "end_line": 22,
+        "start_byte": 57,
+        "start_col": 0,
+        "start_line": 7
+      }
+    },
+    {
+      "accepts": [
+        "Unprofiled"
+      ],
+      "path": "fuzz/fuzz_targets/fuzz_glob.rs",
+      "raw_name": "Ok",
+      "reason": "A tuple pattern inside macro arguments has the same tokens as a constructor call, so it stays recorded. The root workspace `members` list at Cargo.toml:40 names no fuzz package, and fuzz/Cargo.toml:15 opens a separate workspace for the only target that reaches this file, fuzz/Cargo.toml:23.",
+      "span": {
+        "end_byte": 120,
+        "end_col": 16,
+        "end_line": 8,
+        "start_byte": 112,
+        "start_col": 8,
+        "start_line": 8
+      }
+    },
+    {
+      "accepts": [
+        "Unprofiled"
+      ],
+      "path": "fuzz/fuzz_targets/fuzz_glob.rs",
+      "raw_name": "new",
+      "reason": "The root workspace `members` list at Cargo.toml:40 names no fuzz package, and fuzz/Cargo.toml:15 opens a separate workspace for the only target that reaches this file, fuzz/Cargo.toml:23.",
+      "span": {
+        "end_byte": 142,
+        "end_col": 38,
+        "end_line": 8,
+        "start_byte": 129,
+        "start_col": 25,
+        "start_line": 8
+      }
+    },
+    {
+      "accepts": [
+        "Unprofiled"
+      ],
+      "path": "fuzz/fuzz_targets/fuzz_glob.rs",
+      "raw_name": "Ok",
+      "reason": "A tuple pattern inside macro arguments has the same tokens as a constructor call, so it stays recorded. The root workspace `members` list at Cargo.toml:40 names no fuzz package, and fuzz/Cargo.toml:15 opens a separate workspace for the only target that reaches this file, fuzz/Cargo.toml:23.",
+      "span": {
+        "end_byte": 191,
+        "end_col": 17,
+        "end_line": 12,
+        "start_byte": 182,
+        "start_col": 8,
+        "start_line": 12
+      }
+    },
+    {
+      "accepts": [
+        "Unprofiled"
+      ],
+      "path": "fuzz/fuzz_targets/fuzz_glob.rs",
+      "raw_name": "from_str",
+      "reason": "The root workspace `members` list at Cargo.toml:40 names no fuzz package, and fuzz/Cargo.toml:15 opens a separate workspace for the only target that reaches this file, fuzz/Cargo.toml:23.",
+      "span": {
+        "end_byte": 218,
+        "end_col": 44,
+        "end_line": 12,
+        "start_byte": 200,
+        "start_col": 26,
+        "start_line": 12
+      }
+    },
+    {
+      "accepts": [
+        "Unprofiled"
+      ],
+      "path": "fuzz/fuzz_targets/fuzz_glob.rs",
+      "raw_name": "assert_eq",
+      "reason": "The root workspace `members` list at Cargo.toml:40 names no fuzz package, and fuzz/Cargo.toml:15 opens a separate workspace for the only target that reaches this file, fuzz/Cargo.toml:23.",
+      "span": {
+        "end_byte": 389,
+        "end_col": 27,
+        "end_line": 18,
+        "start_byte": 366,
+        "start_col": 4,
+        "start_line": 18
+      }
+    },
+    {
+      "accepts": [
+        "Unprofiled"
+      ],
+      "path": "fuzz/fuzz_targets/fuzz_glob.rs",
+      "raw_name": "assert_eq",
+      "reason": "The root workspace `members` list at Cargo.toml:40 names no fuzz package, and fuzz/Cargo.toml:15 opens a separate workspace for the only target that reaches this file, fuzz/Cargo.toml:23.",
+      "span": {
+        "end_byte": 503,
+        "end_col": 37,
+        "end_line": 21,
+        "start_byte": 470,
+        "start_col": 4,
+        "start_line": 21
+      }
+    },
+    {
+      "accepts": [
+        "Unprofiled"
+      ],
+      "path": "fuzz/fuzz_targets/fuzz_glob.rs",
+      "raw_name": "glob",
+      "reason": "The root workspace `members` list at Cargo.toml:40 names no fuzz package, and fuzz/Cargo.toml:15 opens a separate workspace for the only target that reaches this file, fuzz/Cargo.toml:23.",
+      "span": {
+        "end_byte": 492,
+        "end_col": 26,
+        "end_line": 21,
+        "start_byte": 486,
+        "start_col": 20,
+        "start_line": 21
+      }
+    },
+    {
+      "accepts": [
+        "Unmapped"
+      ],
+      "path": "tests/feature.rs",
+      "raw_name": "eqnice",
+      "reason": "The callee is the `macro_rules! eqnice` at tests/macros.rs:18, brought into scope by `#[macro_use]` at tests/tests.rs:2 on `mod macros` at tests/tests.rs:3.",
+      "span": {
+        "end_byte": 436,
+        "end_col": 58,
+        "end_line": 11,
+        "start_byte": 382,
+        "start_col": 4,
+        "start_line": 11
+      }
+    },
+    {
+      "accepts": [
+        "Inactive"
+      ],
+      "path": "tests/feature.rs",
+      "raw_name": "is_pcre2",
+      "reason": "The `rgtest!` item is gated by `#[cfg(target_pointer_width = \"32\")]` at tests/feature.rs:403, which is false on 64-bit macOS and Linux.",
+      "span": {
+        "end_byte": 13745,
+        "end_col": 25,
+        "end_line": 408,
+        "start_byte": 13735,
+        "start_col": 15,
+        "start_line": 408
+      }
+    },
+    {
+      "accepts": [
+        "Resolved"
+      ],
+      "callee": "rust:tests/util.rs#Dir::link_dir",
+      "path": "tests/util.rs",
+      "raw_name": "link_dir",
+      "reason": "The method is gated by `#[cfg(not(windows))]` at tests/util.rs:220, which is true on macOS and Linux. The active callee is at tests/util.rs:199, not its `cfg(windows)` twin at tests/util.rs:210.",
+      "span": {
+        "end_byte": 7664,
+        "end_col": 34,
+        "end_line": 226,
+        "start_byte": 7638,
+        "start_col": 8,
+        "start_line": 226
+      }
+    }
+  ],
   "commit": "e89fff89ac9af12e8d4ce9d5fd07beb408ca730f",
   "contract": "stele-rust-selected-callers/v1",
   "definition_only_sites": [
@@ -413,12 +1369,46 @@
     }
   ],
   "files": {
+    "build.rs": "07d72d8929ecd1cc2277e7d1f16092521c9160c92cca9544a682b275bd53d955",
     "crates/cli/src/decompress.rs": "eaceb58ab4c650f0f9f62de1181fd6611b9e6b5b162816546760d49514045b37",
     "crates/cli/src/escape.rs": "b3ac4121dd2d81be59f22f39bb9e4e473775c2631cc33b063715059ba63ed180",
+    "crates/cli/src/hostname.rs": "3c0eebe1182d54d2caedd4c62515c849bf9e1c4384b79d1181ef7e257b302d07",
+    "crates/cli/src/lib.rs": "b27d0e7de21515df33714d79d4959b17aa3d28c168b1c5233c21c333a8a8c695",
     "crates/cli/src/pattern.rs": "22b94d38be203aa3c252bf010cce238349f39cb5c494991ac57b52de1dab722f",
     "crates/cli/src/process.rs": "1452fb92570a07c3c5135dc9efc293a30edd3322580cc93d0b342107c2593e3f",
+    "crates/core/flags/complete/bash.rs": "2eb1185195cc3fa00e72d3e7e08b0b81a8251f2410a04856f33f0ba24610bf7e",
+    "crates/core/flags/defs.rs": "6f63d96fcb519a8d2ea80c43362e5a1e453a383094e2258be4fe8400d54ed63e",
+    "crates/core/flags/doc/man.rs": "e5fbd8b40d3baf5fc74922f19cf79181d1984e6568912e04d9dda0a5d0cff96b",
+    "crates/core/flags/doc/mod.rs": "49de2b86f8efe2e9807705ae87014c2e80561ce430f8501303ad4553dba9c6ed",
+    "crates/core/flags/doc/version.rs": "190b63e9c03db51205ead9a80a61655b618961bea111366dbf4fc2adb38bd6ad",
     "crates/core/flags/hiargs.rs": "1652876799a15ee6467e8b7d89546cefc078d1873c8413bedb21db4bc12d9f2d",
-    "crates/globset/src/lib.rs": "7e34c24673ee164d779de7d0efdaf97f19176f9e0bfc71e0842345ef76f0a38a"
+    "crates/core/flags/lowargs.rs": "89dbf6a28aa96fcccb71fd1957f1c6f7da907d5f8c01dc7ebd4a1bb307bf31b2",
+    "crates/core/flags/mod.rs": "ec1627d2defce72bf5180a28f6e0a50c986cc261624c4927899da0eac7f64b0d",
+    "crates/core/flags/parse.rs": "c2a3375396800a6c8d8e00d98c321d5caf3c91f7938fd90eafb4e82ea95b5ca5",
+    "crates/core/search.rs": "53627fe6d2216552d3919586cd8746da3f392ba44e3bf59ccdc432c7c14e82d1",
+    "crates/globset/src/glob.rs": "d230e938384da768864b4aff78836271c1e923ee9f1ffae2d9319fed8bb2ccb4",
+    "crates/globset/src/lib.rs": "7e34c24673ee164d779de7d0efdaf97f19176f9e0bfc71e0842345ef76f0a38a",
+    "crates/globset/src/serde_impl.rs": "4fdc2b4a456fd9ffbe4555d27c760861adaec2ed2524a5f4149ebe827d4779f1",
+    "crates/ignore/src/dir.rs": "eba78b3b22cfeeb8847a1daa6055ac6bd137262c827626f431ff4a13a8c260ba",
+    "crates/ignore/src/pathutil.rs": "d0fb48f0ff1d2e0ff0462bf7b8ee80f7133f2fffaac299bef966b821ee42f442",
+    "crates/ignore/src/walk.rs": "cfa0b97e6332212b19dc973ec532a4564cb302398bbc1862680ad82e4d0afcf3",
+    "crates/matcher/src/interpolate.rs": "00b130d37cf2ca685e25f10201f37aa332f5d4cdfe04fe59b00df24a3be1e3a4",
+    "crates/matcher/src/lib.rs": "98f194a9cd6a5db50fdd08fe20913f6865bd78b8760236d50395155121ea806e",
+    "crates/matcher/tests/test_matcher.rs": "daaff26c1359e5b18b5df6262c3404ae50cfa50c03ba35a3bb61e498d08b2643",
+    "crates/matcher/tests/util.rs": "a7dcad0b540de203b1bae0332d2ec46b7bb6df5f69487b74892ef0e470d56fc0",
+    "crates/printer/src/color.rs": "f37f3a667459590e9defc0537246d34401521ec40757aaf787df88086dfa1097",
+    "crates/printer/src/hyperlink/mod.rs": "8887b066987643638d822ec53ebd44f10b9d1a1bab00d9152579a56dfad284fb",
+    "crates/printer/src/jsont.rs": "bf5de4c4a28b53cf66b8a2d5f30eb5878abe120b4a72a4465633821d7635379e",
+    "crates/printer/src/lib.rs": "1d81cc139f7aa416b909ebf69baafe2b025bf7d11143f5ddf9f68a923b69c6d8",
+    "crates/printer/src/util.rs": "59d984c9b7586592faaa8fc146a67346ece2aed3365f8ccc8a211c12744d9484",
+    "crates/searcher/src/searcher/core.rs": "7f3fd0976fc91e8aca2eaa07b423ab2a6ad919984b261604d35d715fa02ab3ef",
+    "crates/searcher/src/searcher/mod.rs": "6ae846df42f0868385bc54ef728db822c86f20f6d6457777d8f8058fc4c67bf0",
+    "crates/searcher/src/sink.rs": "703f25a0f08dac9a39742cabc029a332c7e027d9356980d6ffeec34f68953657",
+    "fuzz/fuzz_targets/fuzz_glob.rs": "c57fbc71025d53b7dc5ece7f340f54eadf48e4e9289b16b1db096d14111d722c",
+    "tests/feature.rs": "fbc6455c5d2cb73580cde4b390c0a43315107598200a6ca6023c3bfc155d8706",
+    "tests/macros.rs": "27d0ee206b162f26f718e526a2f303ad587db76703648ba06c1ee3cb2877d3ee",
+    "tests/tests.rs": "b262a442a4b986f38ef6ddcf3c059a934d770fa07a9a9296545be15aa67cb18f",
+    "tests/util.rs": "1ad1581ae80a35b5aec02eeaca61d36699009d3a52d57ede18f314bdf488fda1"
   },
   "forbidden_edges": [
     {
@@ -519,8 +1509,8 @@
       }
     }
   ],
-  "scope": "Exact required in-repository call sites for 13 complete production named callers: escaping, pattern loading, workspace re-exports, receiver methods and associated functions. Static From trait conversion is separately labelled under the unchanged definition-only policy, excluded from required recall, and forbids every other owned target. No application-wide recall claim.",
-  "status": "Frozen from public source and syntax-only anchors before rust-analyzer queries; expected edges are test labels, not observed canonical facts.",
+  "scope": "Exact required in-repository call sites for 13 complete production named callers: escaping, pattern loading, workspace re-exports, receiver methods and associated functions. Static From trait conversion is separately labelled under the unchanged definition-only policy, excluded from required recall, and forbids every other owned target. No application-wide recall claim. Category sites label why a call at 59 selected places in the repository is or is not resolved, and unrecorded sites list two attribute tokens that are not calls. Neither list claims to be complete.",
+  "status": "The selected callers, targets and edges were frozen from public source and syntax-only anchors before rust-analyzer queries; expected edges are test labels, not observed canonical facts. The category and unrecorded sites were added later, written from public source and a syntax-only snapshot without consulting a resolver answer, and reviewed by the owner.",
   "targets": [
     {
       "body_sha256": "28291aa3edd39e32c7d3c631f84b73ea07f3acd7790664bdeddb92d573140d67",
@@ -755,6 +1745,34 @@
         "start_line": 1115
       },
       "symbol_key": "rust:crates/globset/src/lib.rs#escape"
+    }
+  ],
+  "unrecorded_sites": [
+    {
+      "path": "crates/printer/src/color.rs",
+      "raw_name": "cfg",
+      "reason": "This is the `#[cfg(unix)]` attribute among the arguments of the `vec!` at crates/printer/src/color.rs:11. An attribute calls nothing.",
+      "span": {
+        "end_byte": 473,
+        "end_col": 19,
+        "end_line": 12,
+        "start_byte": 464,
+        "start_col": 10,
+        "start_line": 12
+      }
+    },
+    {
+      "path": "crates/printer/src/color.rs",
+      "raw_name": "cfg",
+      "reason": "This is the `#[cfg(windows)]` attribute among the arguments of the `vec!` at crates/printer/src/color.rs:11. An attribute calls nothing.",
+      "span": {
+        "end_byte": 541,
+        "end_col": 22,
+        "end_line": 14,
+        "start_byte": 529,
+        "start_col": 10,
+        "start_line": 14
+      }
     }
   ]
 }

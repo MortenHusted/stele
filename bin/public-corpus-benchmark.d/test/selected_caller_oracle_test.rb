@@ -89,6 +89,45 @@ class SelectedCallerOracleTest < Minitest::Test
     assert_raises(ArgumentError) { SelectedCallerOracle.verify(@snapshot, @oracle, fact_source: 'RustAnalyzer') }
   end
 
+  def test_a_category_site_must_be_observed_once_under_its_called_name
+    label_category('accepts' => ['Unmapped'])
+    observed = category_observation('Unmapped')
+    assert_empty differing([observed])
+    [[], [observed, observed], [observed.merge('raw_name' => 'other')]].each do |observations|
+      assert_raises(ArgumentError) { differing(observations) }
+    end
+  end
+
+  def test_a_category_that_differs_from_its_label_is_reported_and_does_not_fail
+    label_category('accepts' => ['Inactive'])
+    assert_equal [{'path' => 'src/lib.rs', 'span' => @elsewhere, 'raw_name' => 'decoy', 'accepts' => ['Inactive'],
+                   'observed_category' => 'Unmapped'}], differing([category_observation('Unmapped')])
+    assert_equal 1, @result['category_sites']['labelled']
+  end
+
+  def test_a_rejected_category_is_reported_and_any_other_is_accepted
+    label_category('rejects' => %w[Unmapped Unsupported])
+    reported = differing([category_observation('Unsupported')])
+    assert_equal [[%w[Unmapped Unsupported], 'Unsupported']], reported.map { |site| site.values_at('rejects', 'observed_category') }
+    assert_empty differing([category_observation('StandardLibrary')])
+  end
+
+  def test_a_resolved_category_site_must_reach_its_labelled_callee
+    label_category('accepts' => %w[Resolved Unsupported], 'callee' => 'rust:src/lib.rs#decoy')
+    resolved = [category_observation('Resolved')]
+    @snapshot['edges'] << edge('decoy', @elsewhere).merge('from' => 'rust:src/lib.rs#target')
+    assert_empty differing(resolved)
+    @snapshot['edges'][-1] = edge('caller', @elsewhere).merge('from' => 'rust:src/lib.rs#target')
+    assert_equal [%w[rust:src/lib.rs#decoy Resolved rust:src/lib.rs#caller]],
+                 differing(resolved).map { |site| site.values_at('callee', 'observed_category', 'observed_callee') }
+    @snapshot['edges'].pop
+    assert_empty differing([category_observation('Unsupported')])
+  end
+
+  def test_an_oracle_without_category_sites_reports_none
+    refute_includes SelectedCallerOracle.verify(@snapshot, @oracle, fact_source: 'RustAnalyzer'), 'category_sites'
+  end
+
   private
 
   def span(first, last)
@@ -106,6 +145,21 @@ class SelectedCallerOracleTest < Minitest::Test
   def edge(target, source_span)
     {'kind' => 'Calls', 'from' => 'rust:src/lib.rs#caller', 'to' => "rust:src/lib.rs##{target}",
      'provenance' => {'rel_path' => 'src/lib.rs', 'span' => source_span, 'fact_source' => 'RustAnalyzer'}}
+  end
+
+  def label_category(verdict)
+    @elsewhere = span(110, 120)
+    @oracle['category_sites'] = [{'path' => 'src/lib.rs', 'span' => @elsewhere, 'raw_name' => 'decoy', 'reason' => 'src/lib.rs:1'}.merge(verdict)]
+  end
+
+  def category_observation(category)
+    observation(@elsewhere, category).merge('raw_name' => 'decoy')
+  end
+
+  def differing(observations)
+    snapshot = @snapshot.merge('call_sites' => @snapshot['call_sites'] + observations)
+    @result = SelectedCallerOracle.verify(snapshot, @oracle, fact_source: 'RustAnalyzer')
+    @result.fetch('category_sites').fetch('differing')
   end
 
   def observation(source_span, category)
