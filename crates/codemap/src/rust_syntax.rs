@@ -331,7 +331,7 @@ impl<'a> Walker<'a> {
             "impl_item" => self.walk_impl(node, parent_idx, mod_stack),
             "use_declaration" => self.walk_use(node, mod_stack),
             "macro_definition" => self.walk_macro(node, parent_idx, mod_stack),
-            "call_expression" => self.walk_call(node),
+            "call_expression" => self.observe_call(node, "function"),
             "macro_invocation" => self.walk_macro_call(node),
             _ => {}
         }
@@ -551,13 +551,18 @@ impl<'a> Walker<'a> {
         });
     }
 
-    fn walk_call(&mut self, node: Node) {
-        if let Some((raw, name_start, path_root)) = self.call_name_with_pos(node) {
+    /// Record the call `node` makes, at the name its `field` holds: a
+    /// call's function or a macro's path.
+    fn observe_call(&mut self, node: Node, field: &str) {
+        if let Some((raw_name, name_start_byte, path_root)) = node
+            .child_by_field_name(field)
+            .and_then(|callee| self.called_name(callee))
+        {
             self.calls.push(RawCall {
-                raw_name: raw,
+                raw_name,
                 path_root,
                 span: ts_span(node),
-                name_start_byte: name_start,
+                name_start_byte,
                 receiver: ReceiverShape::Other,
                 scope: Vec::new(),
                 arguments: Vec::new(),
@@ -566,24 +571,12 @@ impl<'a> Walker<'a> {
     }
 
     fn walk_macro_call(&mut self, node: Node) {
-        if let Some(macro_node) = node.child_by_field_name("macro") {
-            if let Some(macro_name) = self.text(macro_node) {
-                self.calls.push(RawCall {
-                    raw_name: strip_bang(&macro_name),
-                    path_root: None,
-                    span: ts_span(node),
-                    name_start_byte: macro_node.start_byte(),
-                    receiver: ReceiverShape::Other,
-                    scope: Vec::new(),
-                    arguments: Vec::new(),
-                });
-            }
-        }
+        self.observe_call(node, "macro");
         // The grammar does not parse macro arguments, so the calls inside
         // `format!("{}", plural(n))` are tokens, not call expressions.
         for i in 0..node.child_count() {
             if let Some(tree) = node.child(i).filter(|child| child.kind() == "token_tree") {
-                self.walk_token_tree(tree);
+                self.walk_group(tree);
             }
         }
     }
@@ -598,7 +591,7 @@ impl<'a> Walker<'a> {
             .collect();
         for (i, token) in tokens.iter().enumerate() {
             if token.kind() == "token_tree" {
-                self.walk_token_tree(*token);
+                self.walk_group(*token);
                 continue;
             }
             if token.kind() != "identifier" {
@@ -642,6 +635,21 @@ impl<'a> Walker<'a> {
         }
     }
 
+    /// Walk a token group unless it is the argument of `cfg!`, a
+    /// configuration predicate whose `all(..)`, `any(..)` and `not(..)` are
+    /// not calls.
+    fn walk_group(&mut self, group: Node) {
+        let cfg_predicate = group
+            .prev_sibling()
+            .filter(|bang| bang.kind() == "!")
+            .and_then(|bang| bang.prev_sibling())
+            .and_then(|name| self.called_name(name))
+            .is_some_and(|(name, ..)| name == "cfg");
+        if !cfg_predicate {
+            self.walk_token_tree(group);
+        }
+    }
+
     /// The first segment of a `root::path::name` token run ending at
     /// `index`, when the name is path-qualified.
     fn token_path_root<'t>(tokens: &[Node<'t>], index: usize) -> Option<Node<'t>> {
@@ -678,9 +686,10 @@ impl<'a> Walker<'a> {
     }
 
     /// Return the called identifier text plus its start byte, for LSP
-    /// `textDocument/definition` positioning.
-    fn call_name_with_pos(&self, node: Node) -> Option<(String, usize, Option<String>)> {
-        let func = node.child_by_field_name("function")?;
+    /// `textDocument/definition` positioning, from a call's function or a
+    /// macro's path.
+    fn called_name(&self, func: Node) -> Option<(String, usize, Option<String>)> {
+        let func = named_callee(func).unwrap_or(func);
         let path_root = (func.kind() == "scoped_identifier")
             .then(|| self.text(func))
             .flatten()
@@ -692,6 +701,19 @@ impl<'a> Walker<'a> {
         };
         self.text(name_node)
             .map(|s| (s, name_node.start_byte(), path_root))
+    }
+}
+
+/// The name a callee holds inside its parentheses and turbofish arguments:
+/// `(util::parse::<u8>)` holds `util::parse`. A closure literal holds none.
+fn named_callee(callee: Node<'_>) -> Option<Node<'_>> {
+    match callee.kind() {
+        "identifier" | "field_expression" | "scoped_identifier" => Some(callee),
+        "generic_function" => callee
+            .child_by_field_name("function")
+            .and_then(named_callee),
+        "parenthesized_expression" => callee.named_child(0).and_then(named_callee),
+        _ => None,
     }
 }
 
@@ -934,10 +956,6 @@ fn collapse_whitespace(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn strip_bang(s: &str) -> String {
-    s.trim_end_matches('!').to_string()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1054,6 +1072,66 @@ mod tests {
             "function"
         );
         assert_eq!(call.path_root.as_deref(), Some("module"));
+    }
+
+    /// Each `(raw name, text it starts at, path root)` is one observed call.
+    fn assert_observed_at(source: &str, expected: &[(&str, &str, Option<&str>)]) {
+        let f = extract(source);
+        for &(name, at, path_root) in expected {
+            let call = f
+                .calls
+                .iter()
+                .find(|call| call.raw_name == name)
+                .unwrap_or_else(|| panic!("no call {name} in {:?}", f.calls));
+            assert_eq!(call.name_start_byte, source.find(at).unwrap(), "{name}");
+            assert_eq!(call.path_root.as_deref(), path_root, "{name}");
+        }
+    }
+
+    #[test]
+    fn turbofish_calls_are_observed_at_the_called_name() {
+        assert_observed_at(
+            "fn main() { decode::<u8>(s); util::parse::<u8>(s); items.iter().collect::<Vec<_>>(); }",
+            &[
+                ("decode", "decode", None),
+                ("parse", "parse", Some("util")),
+                ("collect", "collect", None),
+            ],
+        );
+    }
+
+    #[test]
+    fn parenthesised_callees_are_observed_at_the_called_name() {
+        assert_observed_at(
+            "fn main() { (util::parse::<u8>)(s); (self.callback)(1); (|| 2)(); }",
+            &[
+                ("parse", "parse", Some("util")),
+                ("callback", "callback", None),
+                ("(|| 2)", "(||", None),
+            ],
+        );
+    }
+
+    #[test]
+    fn path_qualified_macros_are_observed_at_their_name() {
+        assert_observed_at(
+            "fn main() { serde_json::json!({}); std::println!(\"x\"); vec![1]; }",
+            &[
+                ("json", "json!", Some("serde_json")),
+                ("println", "println", Some("std")),
+                ("vec", "vec", None),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_cfg_predicate_is_not_a_call() {
+        let f = extract(
+            "fn main() { if cfg!(all(unix, not(test))) {} ensure!(cfg!(any(unix, windows)), \"x\"); }",
+        );
+        let mut names: Vec<_> = f.calls.iter().map(|call| call.raw_name.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["cfg", "cfg", "ensure"]);
     }
 
     #[test]

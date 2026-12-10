@@ -40,7 +40,7 @@ jobs:
           RUSTUP_TOOLCHAIN="$(rustup show active-toolchain | cut -d ' ' -f 1)"
           export RUSTUP_TOOLCHAIN
           export CARGO_NET_OFFLINE=true
-          cargo test --locked -p codemap --test semantic_calls --test rust_callable_targets --test rust_no_exec --test rust_implements -- --ignored --color never | tee "$RUNNER_TEMP/rust-native.log"
+          cargo test --locked -p codemap --test semantic_calls --test rust_callable_targets --test rust_no_exec --test rust_implements --test rust_called_names -- --ignored --color never | tee "$RUNNER_TEMP/rust-native.log"
           python3 - <<'PY'
           import os
           from pathlib import Path
@@ -50,9 +50,10 @@ jobs:
               "only_exact_callable_declarations_are_canonical_targets",
               "semantic_extraction_does_not_execute_build_scripts_or_proc_macros",
               "semantic_implements_matches_the_source_reviewed_bindings",
+              "calls_are_resolved_at_the_called_name",
           ]:
               assert f"test {name} ... ok" in output, f"missing passing witness: {name}"
-          assert output.count("test result: ok. 1 passed; 0 failed; 0 ignored;") == 4
+          assert output.count("test result: ok. 1 passed; 0 failed; 0 ignored;") == 5
           PY
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:

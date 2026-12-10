@@ -767,7 +767,7 @@ source tree, rather than GitHub's synthetic merge tree. Before merging, rebase
 onto the fresh default branch and rerun the gates.
 
 The workflow explicitly prepares rust-analyzer, rust-src and the locked Rust
-fixture dependencies, then runs the four native Rust semantic tests offline.
+fixture dependencies, then runs the five native Rust semantic tests offline.
 Each test needs a named passing witness, so an empty filtered run fails CI.
 The workflow also fetches the pinned Laravel.io source and runs the frozen
 Laravel syntax-policy gate without installing or executing the application.
