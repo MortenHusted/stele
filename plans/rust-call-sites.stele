@@ -42,7 +42,7 @@ plan rust_call_sites {
   }
   decision categories_under_a_labelled_oracle {
     governs: [rust_sites_say_why]
-    text: "Labelled category sites are added to the pinned ripgrep corpus from public source before any rust-analyzer query, and the owner reviews them before the first result. Each category change re-runs the gate and re-pins benchmarks/rust/ripgrep.json."
+    text: "Labelled category sites are added to the pinned ripgrep corpus from public source, without consulting a resolver answer, and the owner reviews them before they are compared with one. From the start the gate reports each labelled site whose category differs, and each category change enforces the labels it makes true. A site that still disagrees is a finding for that change, or an oracle change for the owner to review."
     rejected: "Measuring on Stele's own tree: its numbers are review notes and do not ship. Re-pinning without new labels: the existing oracle labels edges and decoys, not why a site is unresolved."
   }
 
@@ -61,14 +61,17 @@ plan rust_call_sites {
   }
 
   change record_calls_in_macro_arguments {
-    after: [fix_rust_call_name_positions]
+    after: [label_rust_site_categories]
     follows: [macro_arguments_hold_calls]
     serves: [rust_sites_say_why]
     touches: [
       "crates/codemap/src/rust_syntax.rs",
       "crates/codemap/tests/rust_called_names.rs",
+      "bin/public-corpus-benchmark.d/selected_caller_oracle.rb",
+      "bin/public-corpus-benchmark.d/test/selected_caller_oracle_test.rb",
+      "benchmarks/rust/README.md",
     ]
-    text: "Record turbofish and parenthesised calls inside macro arguments at the called name with their path root, and stop recording the tokens of an attribute there as calls. Show each shape red then green and re-run the ripgrep gate."
+    text: "Record turbofish and parenthesised calls inside macro arguments at the called name with their path root, and stop recording the tokens of an attribute there as calls. A callee with no name stays out until classify_resolver_answers, because its record outside macros is wrong today. Show each shape red then green, require the sites labelled as unrecorded to be absent, and re-run the ripgrep gate."
   }
 
   change label_rust_site_categories {
@@ -77,26 +80,30 @@ plan rust_call_sites {
     serves: [rust_sites_say_why]
     touches: [
       "benchmarks/rust/ripgrep-oracle.json",
+      "benchmarks/rust/ripgrep.json",
       "benchmarks/rust/README.md",
+      "bin/public-corpus-benchmark.d/selected_caller_oracle.rb",
+      "bin/public-corpus-benchmark.d/test/selected_caller_oracle_test.rb",
     ]
-    text: "Label ripgrep call sites for each category this plan assigns: code behind cfg(windows) and other inactive gates, calls through function-typed parameters, required trait method calls, constructors, derives and macros, from public source and before any query, for the owner's review."
+    text: "Label ripgrep call sites for each category this plan assigns: code behind cfg(windows) and other inactive gates, calls through function-typed parameters, required trait method calls, constructors, derives and macros, from public source and without consulting a resolver answer, for the owner's review. The gate requires each labelled site to be observed once and reports where its category differs."
   }
 
   change classify_inactive_and_unprofiled {
-    after: [record_calls_in_macro_arguments, label_rust_site_categories]
+    after: [record_calls_in_macro_arguments]
     follows: [static_cfg_regions]
     serves: [rust_sites_say_why]
     touches: [
       "rust:crates/codemap/src/extract.rs#resolve_calls_semantic",
       "rust:crates/codemap-graph/src/validate.rs#validate_call_sites",
       "rust:crates/codemap-graph/src/schema.rs#CallSiteCategory",
-      "benchmarks/rust/ripgrep.json",
+      "bin/public-corpus-benchmark.d/selected_caller_oracle.rb",
+      "bin/public-corpus-benchmark.d/test/selected_caller_oracle_test.rb",
       "benchmarks/rust/README.md",
     ]
     creates: [
       "crates/codemap/src/rust_cfg.rs",
     ]
-    text: "Evaluate cfg regions from the source, rustc --print cfg for the recorded triple and cargo metadata, mark call sites in false regions Inactive and in files no Cargo target reaches Unprofiled without querying rust-analyzer, allow both categories for Rust in validation, and re-pin the ripgrep gate."
+    text: "Evaluate cfg regions from the source, rustc --print cfg for the recorded triple and cargo metadata, mark call sites in false regions Inactive and in files no Cargo target reaches Unprofiled without querying rust-analyzer, allow both categories for Rust in validation, and enforce their labels in the ripgrep gate."
   }
 
   change classify_resolver_answers {
@@ -107,10 +114,12 @@ plan rust_call_sites {
       "rust:crates/codemap/src/extract.rs#resolve_calls_semantic",
       "rust:crates/codemap/src/extract.rs#build_snapshot",
       "rust:crates/codemap-graph/src/validate.rs#validate_call_sites",
-      "benchmarks/rust/ripgrep.json",
+      "crates/codemap/src/rust_syntax.rs",
+      "bin/public-corpus-benchmark.d/selected_caller_oracle.rb",
+      "bin/public-corpus-benchmark.d/test/selected_caller_oracle_test.rb",
       "benchmarks/rust/README.md",
     ]
-    text: "Classify an empty answer in active code as Failed and an answer at a function-typed parameter, function-valued binding, closure parameter, field or required trait method as Unsupported, classify a callee that is an expression with no name without asking rust-analyzer, stop recording inherent impl blocks, classify unmatched trait impls by where their trait resolves, update the README's Rust category definitions, and re-pin the ripgrep gate."
+    text: "Classify an empty answer in active code as Failed and an answer at a function-typed parameter, function-valued binding, closure parameter, field or required trait method as Unsupported, classify a callee that is an expression with no name without asking rust-analyzer, inside macro arguments too, stop recording inherent impl blocks, classify unmatched trait impls by where their trait resolves, update the README's Rust category definitions, and enforce every label in the ripgrep gate."
   }
 
   change promote_and_verify_rust_sites {
