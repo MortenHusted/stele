@@ -32,7 +32,7 @@ plan rust_call_sites {
   }
   decision macro_arguments_hold_calls {
     governs: [rust_sites_say_why]
-    text: "The grammar leaves macro arguments as tokens. A name followed by turbofish arguments and a group, and a parenthesised name followed by a group, are calls there as they are elsewhere. The tokens of a #[..] attribute are not. A tuple pattern such as matches!(part, Part::Text(_)) has the same tokens as a constructor and stays recorded."
+    text: "The grammar leaves macro arguments as tokens. A name followed by turbofish arguments and a group, and a parenthesised name followed by a group, are calls there as they are elsewhere. So is a call of a name that the grammar reads there as a keyword, such as default in ContextMode::default(). The tokens of a #[..] attribute and the types inside turbofish arguments are not. A tuple pattern such as matches!(part, Part::Text(_)) has the same tokens as a constructor and stays recorded."
     rejected: "Leaving turbofish calls in macro arguments out: a query would then report no call where the snapshot never recorded one. Dropping runs that hold an underscore to remove patterns: Part::Text(_) would go and Part::Text(text) would stay."
   }
   decision inherent_impls_are_not_sites {
@@ -71,7 +71,7 @@ plan rust_call_sites {
       "bin/public-corpus-benchmark.d/test/selected_caller_oracle_test.rb",
       "benchmarks/rust/README.md",
     ]
-    text: "Record turbofish and parenthesised calls inside macro arguments at the called name with their path root, and stop recording the tokens of an attribute there as calls. A callee with no name stays out until classify_resolver_answers, because its record outside macros is wrong today. Show each shape red then green, require the sites labelled as unrecorded to be absent, and re-run the ripgrep gate."
+    text: "Record turbofish calls, parenthesised calls and calls of names such as default inside macro arguments at the called name with their path root, and stop recording the tokens of an attribute and the types inside turbofish arguments there as calls. A callee with no name stays out until classify_resolver_answers, because its record outside macros is wrong today. Show each shape red then green, require the sites labelled as unrecorded to be absent, and re-run the ripgrep gate."
   }
 
   change label_rust_site_categories {
