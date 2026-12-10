@@ -45,7 +45,9 @@ plan rust_call_sites {
     serves: [rust_sites_say_why]
     touches: [
       "crates/codemap/src/rust_syntax.rs",
-      "benchmarks/rust/ripgrep.json",
+      ".github/workflows/ci.yml",
+      "README.md",
+      "benchmarks/rust/README.md",
     ]
     creates: [
       "crates/codemap/tests/rust_called_names.rs",
