@@ -12,7 +12,7 @@ plan rust_call_sites {
       "rust:crates/codemap/src/extract.rs#build_snapshot",
       "crates/codemap/src/rust_cfg.rs",
     ]
-    text: "A Rust call site that is not a resolved call says why. Code compiled out for the snapshot's recorded target is Inactive, and source outside every Cargo target is Unprofiled, both without a resolver query. A query that rust-analyzer answers with nothing is Failed. A call through a function-typed parameter or binding, or to a required trait method, is Unsupported, because its target is chosen at run time. An answer that names an in-repository declaration with no emitted function or method, such as a closure, an enum variant, a struct constructor, a derive or a macro, stays Unmapped. An inherent impl block is not a call site."
+    text: "A Rust call site that is not a resolved call says why. Code compiled out for the snapshot's recorded target is Inactive, and source outside every Cargo target is Unprofiled, both without a resolver query. A query that rust-analyzer answers with nothing is Failed. A call through a function-typed parameter, binding or field, through the value of another expression, or to a required trait method, is Unsupported, because the source at the call does not fix its target. An answer that names an in-repository declaration with no emitted function or method, such as a closure, an enum variant, a struct constructor, a derive or a macro, stays Unmapped. An inherent impl block is not a call site. A call inside macro arguments is recorded as it would be outside them."
   }
 
   decision static_cfg_regions {
@@ -27,8 +27,13 @@ plan rust_call_sites {
   }
   decision dynamic_calls_are_unsupported {
     governs: [rust_sites_say_why]
-    text: "An answer at a function-typed parameter, a let or pattern binding that holds a function value, a closure parameter or a required trait method is Unsupported, the schema's category for a dispatch regime the semantic policy excludes."
+    text: "An answer at a function-typed parameter, a let or pattern binding that holds a function value, a closure parameter, a struct field or a required trait method is Unsupported, the schema's category for a dispatch regime the semantic policy excludes. So is a call whose callee is itself an expression with no name, such as make()(3) or handlers[0](x), and it is not asked. A let bound to a closure literal, and a closure literal called where it is written, have one known target and stay Unmapped."
     rejected: "Leaving them Unmapped among closures, variants and derives: they are the calls whose target a reader cannot find in the graph, and a list that leaves out Unmapped would drop them."
+  }
+  decision macro_arguments_hold_calls {
+    governs: [rust_sites_say_why]
+    text: "The grammar leaves macro arguments as tokens. A name followed by turbofish arguments and a group, and a parenthesised name followed by a group, are calls there as they are elsewhere. The tokens of a #[..] attribute are not. A tuple pattern such as matches!(part, Part::Text(_)) has the same tokens as a constructor and stays recorded."
+    rejected: "Leaving turbofish calls in macro arguments out: a query would then report no call where the snapshot never recorded one. Dropping runs that hold an underscore to remove patterns: Part::Text(_) would go and Part::Text(text) would stay."
   }
   decision inherent_impls_are_not_sites {
     governs: [rust_sites_say_why]
@@ -55,6 +60,17 @@ plan rust_call_sites {
     text: "Ask rust-analyzer at the called name for a turbofish callee, a parenthesised callee and a path-qualified macro, and stop recording the predicate inside cfg!(..) as a call. On Stele at ab19570, 301 queries asked at the wrong token: 161 became Unmapped, 117 ExternalCrate, 15 StandardLibrary and 8 Resolved. Show each shape red then green in the regression fixture and re-run the ripgrep gate."
   }
 
+  change record_calls_in_macro_arguments {
+    after: [fix_rust_call_name_positions]
+    follows: [macro_arguments_hold_calls]
+    serves: [rust_sites_say_why]
+    touches: [
+      "crates/codemap/src/rust_syntax.rs",
+      "crates/codemap/tests/rust_called_names.rs",
+    ]
+    text: "Record turbofish and parenthesised calls inside macro arguments at the called name with their path root, and stop recording the tokens of an attribute there as calls. Show each shape red then green and re-run the ripgrep gate."
+  }
+
   change label_rust_site_categories {
     after: [fix_rust_call_name_positions]
     follows: [categories_under_a_labelled_oracle]
@@ -67,7 +83,7 @@ plan rust_call_sites {
   }
 
   change classify_inactive_and_unprofiled {
-    after: [label_rust_site_categories]
+    after: [record_calls_in_macro_arguments, label_rust_site_categories]
     follows: [static_cfg_regions]
     serves: [rust_sites_say_why]
     touches: [
@@ -94,7 +110,7 @@ plan rust_call_sites {
       "benchmarks/rust/ripgrep.json",
       "benchmarks/rust/README.md",
     ]
-    text: "Classify an empty answer in active code as Failed and an answer at a function-typed parameter, function-valued binding, closure parameter or required trait method as Unsupported, stop recording inherent impl blocks, classify unmatched trait impls by where their trait resolves, update the README's Rust category definitions, and re-pin the ripgrep gate."
+    text: "Classify an empty answer in active code as Failed and an answer at a function-typed parameter, function-valued binding, closure parameter, field or required trait method as Unsupported, classify a callee that is an expression with no name without asking rust-analyzer, stop recording inherent impl blocks, classify unmatched trait impls by where their trait resolves, update the README's Rust category definitions, and re-pin the ripgrep gate."
   }
 
   change promote_and_verify_rust_sites {
