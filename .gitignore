@@ -1,4 +1,5 @@
 /target
+/.cargo/config.local.toml
 /.worktrees/
 /scripts/worktrees
 **/*.rs.bk
