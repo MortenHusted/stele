@@ -4,7 +4,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
 
-use codemap::schema::{EdgeKind, Language};
+use codemap::schema::{EdgeKind, Language, Snapshot};
 use codemap::{ExtractOptions, extract};
 
 mod common;
@@ -72,14 +72,30 @@ fn semantic_extraction_does_not_execute_build_scripts_or_proc_macros() {
         "[build]\nrustc = \"tools/rustc\"\n",
         "[build]\nrustc-wrapper = \"tools/rustc\"\n",
         "[build]\nrustc-workspace-wrapper = \"tools/rustc\"\n",
-        "[env]\nPATH = { value = \"tools\", relative = true, force = true }\n",
     ] {
-        assert_configured_program_runs_only_under_cargo(setting);
+        let snapshot = assert_only_cargo_runs_the_configured_program(setting)
+            .expect("an overridden setting does not stop extraction");
+        assert!(
+            snapshot
+                .edges
+                .iter()
+                .any(|edge| edge.kind == EdgeKind::Calls),
+            "extraction must still resolve a call: {setting}"
+        );
     }
+    let refusal = assert_only_cargo_runs_the_configured_program(
+        "[env]\nPATH = { value = \"tools\", relative = true, force = true }\n",
+    )
+    .expect_err("a setting that reaches every tool is refused");
+    let refusal = format!("{refusal:#}");
+    assert!(
+        refusal.contains(".cargo/config.toml") && refusal.contains("`env.PATH`"),
+        "{refusal}"
+    );
 }
 
 /// `setting` makes Cargo start `tools/rustc`, which records that it ran.
-fn assert_configured_program_runs_only_under_cargo(setting: &str) {
+fn assert_only_cargo_runs_the_configured_program(setting: &str) -> anyhow::Result<Snapshot> {
     let control = repo_with_cargo_config(setting);
     let mut cargo = Command::new("cargo");
     cargo
@@ -111,14 +127,7 @@ fn assert_configured_program_runs_only_under_cargo(setting: &str) {
         !repo.join("tools/rustc.ran").exists(),
         "extraction ran the configured program: {setting}"
     );
-    let snapshot = snapshot.expect("semantic extraction with a configured program");
-    assert!(
-        snapshot
-            .edges
-            .iter()
-            .any(|edge| edge.kind == EdgeKind::Calls),
-        "extraction must still resolve a call: {setting}"
-    );
+    snapshot
 }
 
 fn repo_with_cargo_config(setting: &str) -> PathBuf {
