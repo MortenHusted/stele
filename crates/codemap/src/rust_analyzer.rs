@@ -42,6 +42,17 @@ pub struct RustcIdentity {
     pub host_triple: String,
 }
 
+/// Start `program` through the toolchain that `workspace` selects. Rustup may
+/// neither install a toolchain that is missing nor check for updates.
+fn rustup_tool(program: &str, workspace: &RustWorkspace) -> Command {
+    let mut command = Command::new(program);
+    command
+        .current_dir(workspace.root())
+        .env("RUSTUP_AUTO_INSTALL", "0")
+        .env("RUSTUP_NO_UPDATE_CHECK", "1");
+    command
+}
+
 /// Build the command for a Rust tool that runs in `workspace`.
 ///
 /// Cargo reads the repository's own configuration, which can name a program
@@ -49,10 +60,10 @@ pub struct RustcIdentity {
 /// configuration, so it names the compiler and no wrapper for this process
 /// and its children.
 fn rust_tool(program: &str, workspace: &RustWorkspace) -> Result<Command> {
-    let mut command = Command::new(program);
+    let rustc = selected_rustc(workspace)?;
+    let mut command = rustup_tool(program, workspace);
     command
-        .current_dir(workspace.root())
-        .env("RUSTC", selected_rustc(workspace)?)
+        .env("RUSTC", rustc)
         .env("RUSTC_WRAPPER", "")
         .env("RUSTC_WORKSPACE_WRAPPER", "");
     Ok(command)
@@ -66,9 +77,7 @@ fn selected_rustc(workspace: &RustWorkspace) -> Result<PathBuf> {
     if let Some(rustc) = workspace.rustc.get() {
         return Ok(rustc.clone());
     }
-    let output = Command::new("rustc")
-        .current_dir(workspace.root())
-        .env("RUSTUP_NO_UPDATE_CHECK", "1")
+    let output = rustup_tool("rustc", workspace)
         .args(["--print", "sysroot"])
         .output()
         .context("failed to run rustc --print sysroot")?;
@@ -90,6 +99,9 @@ fn selected_rustc(workspace: &RustWorkspace) -> Result<PathBuf> {
     Ok(workspace.rustc.get_or_init(|| rustc).clone())
 }
 
+const INSTALL_RUST_ANALYZER: &str =
+    "Install it with `rustup component add rust-analyzer` in the repository";
+
 /// Detect the rust-analyzer selected for `workspace`.
 pub fn detect_at(workspace: &RustWorkspace) -> Availability {
     let mut command = match rust_tool("rust-analyzer", workspace) {
@@ -98,7 +110,6 @@ pub fn detect_at(workspace: &RustWorkspace) -> Availability {
     };
     let out = command
         .env("CARGO_NET_OFFLINE", "true")
-        .env("RUSTUP_NO_UPDATE_CHECK", "1")
         .arg("--version")
         .output();
     match out {
@@ -112,10 +123,12 @@ pub fn detect_at(workspace: &RustWorkspace) -> Availability {
             Availability::Present(v)
         }
         Ok(o) => Availability::Absent(format!(
-            "rust-analyzer --version failed: {}",
+            "rust-analyzer --version failed: {}. {INSTALL_RUST_ANALYZER}",
             String::from_utf8_lossy(&o.stderr).trim()
         )),
-        Err(error) => Availability::Absent(format!("failed to run rust-analyzer: {error}")),
+        Err(error) => Availability::Absent(format!(
+            "failed to run rust-analyzer: {error}. {INSTALL_RUST_ANALYZER}"
+        )),
     }
 }
 
@@ -123,7 +136,6 @@ pub fn detect_at(workspace: &RustWorkspace) -> Availability {
 /// extraction fails closed when its version or host triple cannot be read.
 pub fn companion_rustc(workspace: &RustWorkspace) -> Result<RustcIdentity> {
     let output = rust_tool("rustc", workspace)?
-        .env("RUSTUP_NO_UPDATE_CHECK", "1")
         .arg("-vV")
         .output()
         .context("failed to run companion rustc -vV")?;
@@ -157,7 +169,6 @@ pub fn companion_rustc(workspace: &RustWorkspace) -> Result<RustcIdentity> {
 /// workspace. Its version participates in snapshot identity.
 pub fn companion_cargo(workspace: &RustWorkspace) -> Result<String> {
     let output = rust_tool("cargo", workspace)?
-        .env("RUSTUP_NO_UPDATE_CHECK", "1")
         .arg("-V")
         .output()
         .context("failed to run companion cargo -V")?;
@@ -224,7 +235,6 @@ impl WorkspaceDependencyRoots {
 pub fn external_crate_roots(workspace: &RustWorkspace) -> Result<WorkspaceDependencyRoots> {
     let output = rust_tool("cargo", workspace)?
         .env("CARGO_NET_OFFLINE", "true")
-        .env("RUSTUP_NO_UPDATE_CHECK", "1")
         .args([
             "metadata",
             "--format-version",
@@ -406,7 +416,6 @@ fn rust_analyzer_command(workspace: &RustWorkspace) -> Result<Command> {
     let mut command = rust_tool("rust-analyzer", workspace)?;
     command
         .env("CARGO_NET_OFFLINE", policy.cargo_offline.to_string())
-        .env("RUSTUP_NO_UPDATE_CHECK", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());

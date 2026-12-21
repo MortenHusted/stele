@@ -43,6 +43,7 @@ jobs:
           cargo test --locked -p codemap --test semantic_calls --test rust_callable_targets --test rust_no_exec --test rust_implements --test rust_called_names -- --ignored --color never | tee "$RUNNER_TEMP/rust-native.log"
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
           output = (Path(os.environ["RUNNER_TEMP"]) / "rust-native.log").read_text()
           for name in [
@@ -51,9 +52,11 @@ jobs:
               "semantic_extraction_does_not_execute_build_scripts_or_proc_macros",
               "semantic_implements_matches_the_source_reviewed_bindings",
               "calls_are_resolved_at_the_called_name",
+              "a_trusted_repository_is_extracted_with_the_setting_that_was_refused",
           ]:
               assert f"test {name} ... ok" in output, f"missing passing witness: {name}"
-          assert output.count("test result: ok. 1 passed; 0 failed; 0 ignored;") == 5
+          passed = re.findall(r"test result: ok\. (\d+) passed; 0 failed; 0 ignored;", output)
+          assert sorted(passed) == ["1", "1", "1", "1", "2"], f"passing tests per suite: {passed}"
           PY
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:

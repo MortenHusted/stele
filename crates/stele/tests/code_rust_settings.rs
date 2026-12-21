@@ -57,11 +57,10 @@ fn repository() -> tempfile::TempDir {
 const REFUSAL: &str = ".cargo/config.toml may make a Rust tool run a program";
 
 #[test]
-fn required_calls_are_refused_with_exit_one_on_clean_and_dirty_trees() {
+fn required_calls_are_refused_with_exit_one() {
     let repo = repository();
     for args in [
         &["code", "extract", "--calls=required"][..],
-        &["code", "extract", "--calls=required", "--dirty"],
         &["code", "diff", "HEAD", "HEAD", "--calls=required"],
     ] {
         let (status, text) = stele(repo.path(), args);
@@ -73,6 +72,22 @@ fn required_calls_are_refused_with_exit_one_on_clean_and_dirty_trees() {
     }
     let (status, text) = stele(repo.path(), &["code", "extract"]);
     assert_eq!(status, Some(0), "syntax-only extraction: {text}");
+}
+
+#[test]
+fn an_uncommitted_setting_is_refused_too() {
+    let repo = repository();
+    let config = repo.path().join(".cargo/config.toml");
+    std::fs::write(config, "[env]\nUNCOMMITTED = \"test\"\n").expect("change the setting");
+    let (status, text) = stele(
+        repo.path(),
+        &["code", "extract", "--calls=required", "--dirty"],
+    );
+    assert_eq!(status, Some(1), "{text}");
+    assert!(
+        text.contains(REFUSAL) && text.contains("`env.UNCOMMITTED`"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -92,9 +107,19 @@ fn trust_lifts_the_refusal() {
 #[test]
 fn readiness_reports_the_refusal() {
     let repo = repository();
-    let (_, text) = stele(repo.path(), &["readiness", "--json", "--path", "."]);
+    let (status, text) = stele(repo.path(), &["readiness", "--json", "--path", "."]);
+    assert_eq!(status, Some(0), "{text}");
+    let report: serde_json::Value = serde_json::from_str(&text).expect("JSON report");
+    let rust = report["languages"]
+        .as_array()
+        .expect("languages")
+        .iter()
+        .find(|entry| entry["language"] == "rust")
+        .expect("a Rust entry");
+    assert_eq!(rust["resolver"]["status"], "missing", "{rust}");
+    let reason = rust["resolver"]["reason"].as_str().expect("a reason");
     assert!(
-        text.contains(REFUSAL) && text.contains("`env.APP_MODE`"),
-        "{text}"
+        reason.contains(REFUSAL) && reason.contains("`env.APP_MODE`"),
+        "{reason}"
     );
 }

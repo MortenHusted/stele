@@ -171,9 +171,7 @@ fn probe_rust_resolver(repo_root: &Path) -> ResolverStatus {
     match rust_analyzer::detect_at(&workspace) {
         rust_analyzer::Availability::Present(detail) => ResolverStatus::Ready { detail },
         rust_analyzer::Availability::Absent(reason) => ResolverStatus::Missing {
-            reason: format!(
-                "rust-analyzer is not available for the pinned toolchain (install with `rustup component add rust-analyzer`): {reason}"
-            ),
+            reason: format!("rust-analyzer is not available for the pinned toolchain: {reason}"),
         },
     }
 }
