@@ -76,9 +76,15 @@ const KNOWN_SETTINGS: [&str; 21] = [
 
 /// Cargo hands `[env]` to every process it starts, and a loader, a shell or
 /// rustup acts on names that no list of dangerous names can exhaust.
-const INERT_ENV: [&str; 10] = [
+const INERT_ENV: [&str; 18] = [
+    "CARGO_RUSTC_CURRENT_DIR",
     "CARGO_WORKSPACE_DIR",
+    "CARGO_WORKSPACE_ROOT_DIR",
+    "CC",
     "COLUMNS",
+    "CXX",
+    "INSTA_WORKSPACE_ROOT",
+    "LIBSQLITE3_FLAGS",
     "MACOSX_DEPLOYMENT_TARGET",
     "RUST_BACKTRACE",
     "RUST_LIB_BACKTRACE",
@@ -87,11 +93,25 @@ const INERT_ENV: [&str; 10] = [
     "RUST_TEST_NOCAPTURE",
     "RUST_TEST_THREADS",
     "SQLX_OFFLINE",
+    "TURBO_PNPM_WORKSPACE_DIR",
+    "__TAURI_WORKSPACE__",
 ];
 
 /// Names that only a build script, which extraction never runs, or the output
 /// format of Cargo reads.
-const INERT_ENV_PREFIXES: [&str; 4] = ["CARGO_TERM_", "CFLAGS", "CMAKE_", "CXXFLAGS"];
+const INERT_ENV_PREFIXES: [&str; 6] =
+    ["CARGO_TERM_", "CC_", "CFLAGS", "CMAKE_", "CXXFLAGS", "CXX_"];
+
+/// Part of every name that the build script of a `*-sys` crate reads.
+const SYS_CRATE_ENV: &str = "_SYS_";
+
+/// `-Z` options that change how rustc compiles but name no file to load.
+const INERT_UNSTABLE_OPTIONS: [&str; 4] = [
+    "higher-ranked-assumptions",
+    "share-generics",
+    "threads",
+    "unstable-options",
+];
 
 const BARE_FLAGS: [&str; 2] = ["-O", "-g"];
 
@@ -106,9 +126,9 @@ const VALUED_LONG_FLAGS: [&str; 8] = [
     "--warn",
 ];
 
-const VALUED_SHORT_FLAGS: [&str; 7] = ["-A", "-C", "-D", "-F", "-L", "-W", "-l"];
+const VALUED_SHORT_FLAGS: [&str; 8] = ["-A", "-C", "-D", "-F", "-L", "-W", "-Z", "-l"];
 
-const INERT_CODEGEN_OPTIONS: [&str; 31] = [
+const INERT_CODEGEN_OPTIONS: [&str; 32] = [
     "code-model",
     "codegen-units",
     "control-flow-guard",
@@ -125,6 +145,7 @@ const INERT_CODEGEN_OPTIONS: [&str; 31] = [
     "link-dead-code",
     "link-self-contained",
     "linker",
+    "linker-features",
     "linker-flavor",
     "linker-plugin-lto",
     "lto",
@@ -323,6 +344,7 @@ impl Settings<'_> {
 
 fn inert_env(name: &str) -> bool {
     INERT_ENV.contains(&name)
+        || name.contains(SYS_CRATE_ENV)
         || INERT_ENV_PREFIXES
             .iter()
             .any(|prefix| name.starts_with(prefix))
@@ -352,7 +374,12 @@ fn refused_flag(flags: &Value) -> Option<String> {
             return Some((*flag).to_owned());
         };
         let value = attached.or_else(|| flags.next().copied())?;
-        if matches!(option, "-C" | "--codegen") && !inert_codegen_option(value) {
+        let inert = match option {
+            "-C" | "--codegen" => names_one_of(&INERT_CODEGEN_OPTIONS, value),
+            "-Z" => names_one_of(&INERT_UNSTABLE_OPTIONS, value),
+            _ => true,
+        };
+        if !inert {
             return Some(format!("{option} {value}"));
         }
     }
@@ -375,9 +402,9 @@ fn split_flag(flag: &str) -> Option<(&str, Option<&str>)> {
         .then_some((option, (!value.is_empty()).then_some(value)))
 }
 
-fn inert_codegen_option(option: &str) -> bool {
-    let name = option.split('=').next().unwrap_or(option);
-    INERT_CODEGEN_OPTIONS.contains(&name.replace('_', "-").as_str())
+fn names_one_of(options: &[&str], setting: &str) -> bool {
+    let name = setting.split('=').next().unwrap_or(setting);
+    options.contains(&name.replace('_', "-").as_str())
 }
 
 fn read_optional(file: &Path) -> Result<Option<String>> {
@@ -433,7 +460,7 @@ mod tests {
             ("include = [1]\n", "`include` entry"),
             (
                 "build.rustflags = \"-Zcodegen-backend=x\"\n",
-                "`build.rustflags` has the compiler flag `-Zcodegen-backend=x`",
+                "`build.rustflags` has the compiler flag `-Z codegen-backend=x`",
             ),
             (
                 "build.rustflags = [\"-gZcodegen-backend=x\"]\n",
@@ -447,7 +474,7 @@ mod tests {
             ),
             (
                 "[target.'cfg(all())']\nrustflags = [\"-Z\", \"x\"]\n",
-                "`target.cfg(all()).rustflags` has the compiler flag `-Z`",
+                "`target.cfg(all()).rustflags` has the compiler flag `-Z x`",
             ),
         ] {
             assert_refused(&[(CONFIG, config)], named);
@@ -530,6 +557,14 @@ mod tests {
             (
                 CONFIG,
                 "build.rustflags = [\"-g\", \"-O\", \"-C\", \"link-self-contained=yes\"]\n",
+            ),
+            (
+                CONFIG,
+                "[env]\nCXX = \"clang++\"\nCC_aarch64_unknown_linux_musl = \"cc\"\nAWS_LC_SYS_CFLAGS = \"-O2\"\n",
+            ),
+            (
+                CONFIG,
+                "build.rustflags = \"-Zshare-generics=y -Z threads=8\"\n",
             ),
             ("tests/fixture/.cargo/config.toml", PRELOAD),
         ] {
