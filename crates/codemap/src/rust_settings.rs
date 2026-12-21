@@ -108,11 +108,14 @@ const VALUED_LONG_FLAGS: [&str; 8] = [
 
 const VALUED_SHORT_FLAGS: [&str; 7] = ["-A", "-C", "-D", "-F", "-L", "-W", "-l"];
 
-const INERT_CODEGEN_OPTIONS: [&str; 25] = [
+const INERT_CODEGEN_OPTIONS: [&str; 31] = [
+    "code-model",
     "codegen-units",
     "control-flow-guard",
     "debug-assertions",
     "debuginfo",
+    "default-linker-libraries",
+    "dwarf-version",
     "embed-bitcode",
     "force-frame-pointers",
     "force-unwind-tables",
@@ -120,9 +123,12 @@ const INERT_CODEGEN_OPTIONS: [&str; 25] = [
     "link-arg",
     "link-args",
     "link-dead-code",
+    "link-self-contained",
     "linker",
     "linker-flavor",
+    "linker-plugin-lto",
     "lto",
+    "no-redzone",
     "opt-level",
     "overflow-checks",
     "panic",
@@ -521,7 +527,10 @@ mod tests {
                 CONFIG,
                 "[target.'cfg(unix)']\nrustflags = \"-Lnative=/lib -C target-feature=+crt-static\"\n",
             ),
-            (CONFIG, "build.rustflags = [\"-g\", \"-O\"]\n"),
+            (
+                CONFIG,
+                "build.rustflags = [\"-g\", \"-O\", \"-C\", \"link-self-contained=yes\"]\n",
+            ),
             ("tests/fixture/.cargo/config.toml", PRELOAD),
         ] {
             open(&[(file, text)], RepositoryTrust::Checked).expect(text);
