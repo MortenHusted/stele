@@ -83,7 +83,7 @@ fn extract_current(
     let roots = crate::cpp_lsp::canonical_roots(&config.roots)?;
     let profile = crate::cpp_profile::load_profile(&config.compilation_database, &roots)?;
     let selected = validate_selection(&config.translation_units, &sources, &profile)?;
-    let spelled = build_snapshot(&state, &sources, false, options.measures, options.twins)?;
+    let spelled = build_snapshot(&state, &sources, None, options.measures, options.twins)?;
     let semantic = CppSession::start_profile(
         &config.compilation_database,
         &config.roots,
