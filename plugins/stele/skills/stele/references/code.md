@@ -3,8 +3,8 @@
 `stele code` extracts a snapshot of a repository at a commit (files,
 symbols, modules, imports, implementations and, with a resolver, verified
 calls), every fact with its source location. The queries read that
-snapshot. Nothing runs the project's code, and the same commit always gives
-the same bytes.
+snapshot. Extraction does not run the project's code, and the same commit
+always gives the same bytes.
 
 ## Extract
 
@@ -26,6 +26,12 @@ stele code report --file snapshot.json
   Go (Stele's README, section Development). Without the resolver,
   extraction exits 1. Rust needs the rust-analyzer component of the
   toolchain the repository pins; a rustup proxy on `PATH` is not enough.
+- With `--calls=required`, a Rust repository whose Cargo, rustup or
+  rust-analyzer settings can make those tools run a program it chooses is
+  refused before any tool starts. The message names the file and the
+  setting. Report it; pass `--trust-repository` only when the user says
+  they trust the repository. The check covers known settings and is no
+  sandbox: extract hostile code in a container.
 - Extraction refuses a dirty worktree so a snapshot always names its commit.
   `--dirty` reads the working tree as it is; the snapshot is marked dirty
   and must not be reported as the commit's.

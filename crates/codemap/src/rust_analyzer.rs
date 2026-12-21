@@ -24,6 +24,7 @@ use crate::lsp::{
     DefinitionLocation, DefinitionRequest, DefinitionResult, DefinitionSource, ServerRequestHook,
     Transport, document_uri, parse_definition_response, path_from_uri, uri_from_path,
 };
+use crate::rust_settings::RustWorkspace;
 use crate::schema::{CallSiteCategory, RustAnalyzerPolicy};
 
 /// Whether rust-analyzer is available to the extractor.
@@ -40,29 +41,29 @@ pub struct RustcIdentity {
     pub host_triple: String,
 }
 
-/// Build the command for a Rust tool that runs in `workspace_root`.
+/// Build the command for a Rust tool that runs in `workspace`.
 ///
 /// Cargo reads the repository's own configuration, which can name a program
 /// as the compiler or as a wrapper around it. The environment wins over that
 /// configuration, so it names the compiler and no wrapper for this process
 /// and its children.
-fn rust_tool(program: &str, workspace_root: &Path) -> Result<Command> {
+fn rust_tool(program: &str, workspace: &RustWorkspace) -> Result<Command> {
     let mut command = Command::new(program);
     command
-        .current_dir(workspace_root)
-        .env("RUSTC", selected_rustc(workspace_root)?)
+        .current_dir(workspace.root())
+        .env("RUSTC", selected_rustc(workspace)?)
         .env("RUSTC_WRAPPER", "")
         .env("RUSTC_WORKSPACE_WRAPPER", "");
     Ok(command)
 }
 
-/// Locate the compiler of the toolchain selected for `workspace_root`. The
+/// Locate the compiler of the toolchain selected for `workspace`. The
 /// path is absolute because Cargo looks a bare name up on a `PATH` that the
 /// repository's `[env]` table can replace. `rustc` itself reads no Cargo
 /// configuration.
-fn selected_rustc(workspace_root: &Path) -> Result<PathBuf> {
+fn selected_rustc(workspace: &RustWorkspace) -> Result<PathBuf> {
     let output = Command::new("rustc")
-        .current_dir(workspace_root)
+        .current_dir(workspace.root())
         .env("RUSTUP_NO_UPDATE_CHECK", "1")
         .args(["--print", "sysroot"])
         .output()
@@ -85,9 +86,9 @@ fn selected_rustc(workspace_root: &Path) -> Result<PathBuf> {
     Ok(rustc)
 }
 
-/// Detect the rust-analyzer selected for `workspace_root`.
-pub fn detect_at(workspace_root: &Path) -> Availability {
-    let Ok(mut command) = rust_tool("rust-analyzer", workspace_root) else {
+/// Detect the rust-analyzer selected for `workspace`.
+pub fn detect_at(workspace: &RustWorkspace) -> Availability {
+    let Ok(mut command) = rust_tool("rust-analyzer", workspace) else {
         return Availability::Absent;
     };
     let out = command
@@ -111,8 +112,8 @@ pub fn detect_at(workspace_root: &Path) -> Availability {
 
 /// Capture the rustc selected for the same semantic workspace. Semantic
 /// extraction fails closed when its version or host triple cannot be read.
-pub fn companion_rustc(workspace_root: &Path) -> Result<RustcIdentity> {
-    let output = rust_tool("rustc", workspace_root)?
+pub fn companion_rustc(workspace: &RustWorkspace) -> Result<RustcIdentity> {
+    let output = rust_tool("rustc", workspace)?
         .env("RUSTUP_NO_UPDATE_CHECK", "1")
         .arg("-vV")
         .output()
@@ -145,8 +146,8 @@ pub fn companion_rustc(workspace_root: &Path) -> Result<RustcIdentity> {
 
 /// Capture the Cargo selected for dependency inventory in the semantic
 /// workspace. Its version participates in snapshot identity.
-pub fn companion_cargo(workspace_root: &Path) -> Result<String> {
-    let output = rust_tool("cargo", workspace_root)?
+pub fn companion_cargo(workspace: &RustWorkspace) -> Result<String> {
+    let output = rust_tool("cargo", workspace)?
         .env("RUSTUP_NO_UPDATE_CHECK", "1")
         .arg("-V")
         .output()
@@ -211,8 +212,8 @@ impl WorkspaceDependencyRoots {
 /// Explicit dependency roots available to workspace packages. Cargo metadata
 /// supplies rename and path semantics; only dependencies outside the
 /// repository can classify an unresolved qualified call as external.
-pub fn external_crate_roots(workspace_root: &Path) -> Result<WorkspaceDependencyRoots> {
-    let output = rust_tool("cargo", workspace_root)?
+pub fn external_crate_roots(workspace: &RustWorkspace) -> Result<WorkspaceDependencyRoots> {
+    let output = rust_tool("cargo", workspace)?
         .env("CARGO_NET_OFFLINE", "true")
         .env("RUSTUP_NO_UPDATE_CHECK", "1")
         .args([
@@ -232,7 +233,7 @@ pub fn external_crate_roots(workspace_root: &Path) -> Result<WorkspaceDependency
     }
     let metadata: CargoMetadata =
         serde_json::from_slice(&output.stdout).context("parse cargo metadata")?;
-    Ok(dependency_roots_from_metadata(&metadata, workspace_root))
+    Ok(dependency_roots_from_metadata(&metadata, workspace.root()))
 }
 
 fn dependency_roots_from_metadata(
@@ -298,13 +299,13 @@ pub struct Client {
 }
 
 impl Client {
-    /// Spawn rust-analyzer for `workspace_root` and complete the LSP
+    /// Spawn rust-analyzer for `workspace` and complete the LSP
     /// initialize handshake.
-    pub fn spawn(workspace_root: &Path, target_triple: &str) -> Result<Self> {
-        let mut command = rust_analyzer_command(workspace_root)?;
+    pub fn spawn(workspace: &RustWorkspace, target_triple: &str) -> Result<Self> {
+        let mut command = rust_analyzer_command(workspace)?;
         let hook: ServerRequestHook = Box::new(server_request_reply);
         let transport = Transport::spawn("rust-analyzer", &mut command, Some(hook))?;
-        let root_uri = uri_from_path(workspace_root);
+        let root_uri = uri_from_path(workspace.root());
         let client = Self {
             transport,
             root_uri,
@@ -391,9 +392,9 @@ impl DefinitionSource for Client {
 /// Build a rust-analyzer process that cannot fetch crates and whose stderr
 /// cannot fill an unread pipe. The LSP configuration below additionally turns
 /// off build scripts, proc macros, and background checks.
-fn rust_analyzer_command(workspace_root: &Path) -> Result<Command> {
+fn rust_analyzer_command(workspace: &RustWorkspace) -> Result<Command> {
     let policy = RustAnalyzerPolicy::fixed();
-    let mut command = rust_tool("rust-analyzer", workspace_root)?;
+    let mut command = rust_tool("rust-analyzer", workspace)?;
     command
         .env("CARGO_NET_OFFLINE", policy.cargo_offline.to_string())
         .env("RUSTUP_NO_UPDATE_CHECK", "1")
@@ -549,6 +550,7 @@ pub fn classify_location(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rust_settings::RepositoryTrust;
 
     #[test]
     fn classify_std_and_external() {
@@ -701,7 +703,7 @@ mod tests {
             Some(&json!(true))
         );
 
-        let command = rust_analyzer_command(Path::new(".")).expect("rust-analyzer command");
+        let command = rust_analyzer_command(&workspace(".")).expect("rust-analyzer command");
         let offline = command
             .get_envs()
             .find(|(key, _)| *key == "CARGO_NET_OFFLINE")
@@ -767,19 +769,20 @@ mod tests {
         assert!(wait_for_quiescent(&rx, Duration::from_millis(10)).is_err());
     }
 
+    fn workspace(root: &str) -> RustWorkspace {
+        RustWorkspace::open(Path::new(root), RepositoryTrust::Checked).expect("open workspace")
+    }
+
     #[test]
     fn detect_returns_present_or_absent() {
         // Don't assert which; just that it doesn't panic.
-        let _ = detect_at(Path::new("."));
+        let _ = detect_at(&workspace("."));
     }
 
     #[test]
     fn cargo_metadata_excludes_workspace_path_dependencies() {
-        let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../..")
-            .canonicalize()
-            .expect("workspace root");
-        let roots = external_crate_roots(&workspace_root).expect("workspace dependency roots");
+        let root = workspace(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let roots = external_crate_roots(&root).expect("workspace dependency roots");
         assert!(roots.is_external("crates/codemap/src/lib.rs", "serde_json"));
         assert!(!roots.is_external("crates/codemap/src/lib.rs", "codemap_graph"));
     }

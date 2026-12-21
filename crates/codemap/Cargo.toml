@@ -30,6 +30,7 @@ tree-sitter-cpp = "0.23.4"
 tree-sitter-javascript = "=0.25.0"
 tree-sitter-typescript = "=0.23.2"
 tempfile = "3"
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
 libc = "0.2"
 base64 = "=0.22.1"
 

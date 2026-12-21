@@ -74,13 +74,7 @@ fn extract_current(
             "inventoried JS/TS source is missing or stale in prepared inputs: {path}"
         );
     }
-    let spelled = build_snapshot(
-        &state,
-        &source_files,
-        false,
-        options.measures,
-        options.twins,
-    )?;
+    let spelled = build_snapshot(&state, &source_files, None, options.measures, options.twins)?;
     let captured = crate::js_ts_semantic::resolve(&HelperConfig {
         roots: config.roots.clone(),
         inputs: config.inputs.clone(),
