@@ -25,7 +25,7 @@ plan rust_repository_settings {
   }
   decision trust_is_given_per_extraction {
     governs: [program_settings_are_refused]
-    text: "--trust-repository is a flag of stele code extract alone. Every other command refuses and can read the snapshot that extraction wrote."
+    text: "--trust-repository is a flag of stele code extract alone. Every other command refuses. Those that take a snapshot can read the one that extraction wrote; stele code diff and stele code history take none, so with --calls=required they stay unavailable for such a repository."
     rejected: "An environment variable: it outlives the repository it was meant for. The flag on every command that can extract: more places to hand out trust for the same snapshot."
   }
 

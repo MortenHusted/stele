@@ -452,10 +452,10 @@ pub fn build_snapshot(
         if let Some(workspace) = &rust_workspace {
             match rust_analyzer::detect_at(workspace) {
                 rust_analyzer::Availability::Present(v) => Some(v),
-                rust_analyzer::Availability::Absent => {
+                rust_analyzer::Availability::Absent(reason) => {
                     bail!(
-                        "rust-analyzer is not available for the repository's toolchain, \
-                         and call edges are never guessed from names. Install it \
+                        "rust-analyzer is not available for the repository's toolchain \
+                         ({reason}), and call edges are never guessed from names. Install it \
                          (`rustup component add rust-analyzer` in the repository), or \
                          extract without `--calls=required` where a syntax-only \
                          snapshot is enough."

@@ -31,7 +31,8 @@ use crate::schema::{CallSiteCategory, RustAnalyzerPolicy};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Availability {
     Present(String),
-    Absent,
+    /// Why no rust-analyzer can start for the repository's toolchain.
+    Absent(String),
 }
 
 /// Companion compiler identity selected for the semantic workspace.
@@ -62,6 +63,9 @@ fn rust_tool(program: &str, workspace: &RustWorkspace) -> Result<Command> {
 /// repository's `[env]` table can replace. `rustc` itself reads no Cargo
 /// configuration.
 fn selected_rustc(workspace: &RustWorkspace) -> Result<PathBuf> {
+    if let Some(rustc) = workspace.rustc.get() {
+        return Ok(rustc.clone());
+    }
     let output = Command::new("rustc")
         .current_dir(workspace.root())
         .env("RUSTUP_NO_UPDATE_CHECK", "1")
@@ -83,13 +87,14 @@ fn selected_rustc(workspace: &RustWorkspace) -> Result<PathBuf> {
             rustc.display()
         );
     }
-    Ok(rustc)
+    Ok(workspace.rustc.get_or_init(|| rustc).clone())
 }
 
 /// Detect the rust-analyzer selected for `workspace`.
 pub fn detect_at(workspace: &RustWorkspace) -> Availability {
-    let Ok(mut command) = rust_tool("rust-analyzer", workspace) else {
-        return Availability::Absent;
+    let mut command = match rust_tool("rust-analyzer", workspace) {
+        Ok(command) => command,
+        Err(error) => return Availability::Absent(format!("{error:#}")),
     };
     let out = command
         .env("CARGO_NET_OFFLINE", "true")
@@ -106,7 +111,11 @@ pub fn detect_at(workspace: &RustWorkspace) -> Availability {
                 .to_string();
             Availability::Present(v)
         }
-        _ => Availability::Absent,
+        Ok(o) => Availability::Absent(format!(
+            "rust-analyzer --version failed: {}",
+            String::from_utf8_lossy(&o.stderr).trim()
+        )),
+        Err(error) => Availability::Absent(format!("failed to run rust-analyzer: {error}")),
     }
 }
 
