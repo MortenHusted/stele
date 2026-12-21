@@ -193,15 +193,8 @@ fn refuse_program_settings(root: &Path) -> Result<()> {
 /// `package.workspace`. Each tool also reads the settings of the directories
 /// above its own, but never those of a workspace member below it.
 fn tool_directories(root: &Path) -> Result<BTreeSet<PathBuf>> {
-    let mut pending = vec![root.to_path_buf()];
-    if !root.join("Cargo.toml").exists() {
-        for entry in std::fs::read_dir(root).with_context(|| format!("read {}", root.display()))? {
-            let path = entry?.path();
-            if path.join("Cargo.toml").exists() {
-                pending.push(path);
-            }
-        }
-    }
+    let mut pending = child_manifest_directories(root)?;
+    pending.push(root.to_path_buf());
     let mut found = BTreeSet::new();
     while let Some(directory) = pending.pop() {
         let Ok(directory) = directory.canonicalize() else {
@@ -216,6 +209,20 @@ fn tool_directories(root: &Path) -> Result<BTreeSet<PathBuf>> {
         }
     }
     Ok(found)
+}
+
+fn child_manifest_directories(root: &Path) -> Result<Vec<PathBuf>> {
+    let mut directories = Vec::new();
+    if root.join("Cargo.toml").exists() {
+        return Ok(directories);
+    }
+    for entry in std::fs::read_dir(root).with_context(|| format!("read {}", root.display()))? {
+        let path = entry?.path();
+        if path.join("Cargo.toml").exists() {
+            directories.push(path);
+        }
+    }
+    Ok(directories)
 }
 
 fn named_workspace(manifest: &Path) -> Result<Option<String>> {
@@ -301,6 +308,14 @@ impl Settings<'_> {
                 return self.refuse(file, &format!("`env.{name}` reaches every tool"));
             }
         }
+        self.check_rustflags(file, &config)?;
+        for included in self.included(file, config.get("include"))? {
+            self.check_cargo(&included)?;
+        }
+        Ok(())
+    }
+
+    fn check_rustflags(&self, file: &Path, config: &Table) -> Result<()> {
         let build = config
             .get("build")
             .map(|table| ("build".to_owned(), table))
@@ -316,9 +331,6 @@ impl Settings<'_> {
                 let reason = format!("`{owner}.rustflags` has the compiler flag `{flag}`");
                 return self.refuse(file, &reason);
             }
-        }
-        for included in self.included(file, config.get("include"))? {
-            self.check_cargo(&included)?;
         }
         Ok(())
     }
