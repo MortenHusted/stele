@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use codemap::schema::{EdgeKind, Language, Snapshot};
-use codemap::{ExtractOptions, extract};
+use codemap::{ExtractOptions, RepositoryTrust, extract, extract_with_trust};
 
 mod common;
 
@@ -91,6 +91,31 @@ fn semantic_extraction_does_not_execute_build_scripts_or_proc_macros() {
     assert!(
         refusal.contains(".cargo/config.toml") && refusal.contains("`env.PATH`"),
         "{refusal}"
+    );
+}
+
+#[test]
+#[ignore = "requires rust-analyzer and rust-src on PATH"]
+fn a_trusted_repository_is_extracted_with_the_setting_that_was_refused() {
+    let options = ExtractOptions {
+        path: repo_with_cargo_config("[env]\nAPP_MODE = \"test\"\n"),
+        calls_required: true,
+        measures: false,
+        twins: false,
+        language: Language::Rust,
+    };
+    let refusal = extract(&options).expect_err("the setting is refused by default");
+    assert!(
+        format!("{refusal:#}").contains("`env.APP_MODE`"),
+        "{refusal:#}"
+    );
+    let snapshot =
+        extract_with_trust(&options, RepositoryTrust::Trusted).expect("trust lifts the refusal");
+    assert!(
+        snapshot
+            .edges
+            .iter()
+            .any(|edge| edge.kind == EdgeKind::Calls)
     );
 }
 

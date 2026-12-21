@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use anyhow::{Context, Result, bail};
 use toml::{Table, Value};
@@ -24,6 +25,8 @@ pub enum RepositoryTrust {
 #[derive(Debug, Clone)]
 pub struct RustWorkspace {
     root: PathBuf,
+    /// The selected compiler, once `rust_analyzer` has asked rustup for it.
+    pub(crate) rustc: OnceLock<PathBuf>,
 }
 
 impl RustWorkspace {
@@ -34,7 +37,10 @@ impl RustWorkspace {
         if trust == RepositoryTrust::Checked {
             refuse_program_settings(&root)?;
         }
-        Ok(Self { root })
+        Ok(Self {
+            root,
+            rustc: OnceLock::new(),
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -86,6 +92,8 @@ const INERT_ENV: [&str; 10] = [
 /// Names that only a build script, which extraction never runs, or the output
 /// format of Cargo reads.
 const INERT_ENV_PREFIXES: [&str; 4] = ["CARGO_TERM_", "CFLAGS", "CMAKE_", "CXXFLAGS"];
+
+const BARE_FLAGS: [&str; 2] = ["-O", "-g"];
 
 const VALUED_LONG_FLAGS: [&str; 8] = [
     "--allow",
@@ -153,15 +161,18 @@ fn refuse_program_settings(root: &Path) -> Result<()> {
 /// Every directory of the repository whose settings reach a Rust tool.
 ///
 /// Stele starts its tools at the root. rust-analyzer starts them beside the
-/// manifest it finds at the root or one level down, then at the workspace
-/// root that this manifest names with `package.workspace`. Each tool also
-/// reads the settings of the directories above its own.
+/// manifest at the root, or beside each manifest one level down when the root
+/// has none, then at the workspace root that a manifest names with
+/// `package.workspace`. Each tool also reads the settings of the directories
+/// above its own, but never those of a workspace member below it.
 fn tool_directories(root: &Path) -> Result<BTreeSet<PathBuf>> {
     let mut pending = vec![root.to_path_buf()];
-    for entry in std::fs::read_dir(root).with_context(|| format!("read {}", root.display()))? {
-        let path = entry?.path();
-        if path.join("Cargo.toml").exists() {
-            pending.push(path);
+    if !root.join("Cargo.toml").exists() {
+        for entry in std::fs::read_dir(root).with_context(|| format!("read {}", root.display()))? {
+            let path = entry?.path();
+            if path.join("Cargo.toml").exists() {
+                pending.push(path);
+            }
         }
     }
     let mut found = BTreeSet::new();
@@ -209,7 +220,7 @@ impl Settings<'_> {
             "{} may make a Rust tool run a program that the repository chooses: {reason}. \
              No Rust tool was started. If you trust this repository, pass \
              `--trust-repository` to `stele code extract` and give the snapshot to \
-             the other commands.",
+             the commands that read one.",
             shown.display()
         )
     }
@@ -219,21 +230,22 @@ impl Settings<'_> {
             return Ok(());
         };
         let names_a_path = |channel: &str| channel.contains(['/', '\\']);
-        let refused = text.parse::<Table>().map_or_else(
+        let Ok(settings) = text.parse::<Table>() else {
             // The older format is the bare channel name on one line.
-            |_| text.trim().lines().count() != 1 || names_a_path(&text),
-            |settings| {
-                settings.get("toolchain").is_some_and(|toolchain| {
-                    toolchain.get("path").is_some()
-                        || toolchain
-                            .get("channel")
-                            .and_then(Value::as_str)
-                            .is_some_and(names_a_path)
-                })
-            },
-        );
-        if refused {
-            return self.refuse(file, "it does not name an installed toolchain by channel");
+            if text.trim().lines().count() != 1 || names_a_path(&text) {
+                return self.refuse(file, "it is not the name of a toolchain channel");
+            }
+            return Ok(());
+        };
+        let toolchain = settings.get("toolchain");
+        if toolchain.is_some_and(|table| table.get("path").is_some()) {
+            return self.refuse(file, "`toolchain.path` names its own toolchain");
+        }
+        if toolchain
+            .and_then(|table| table.get("channel")?.as_str())
+            .is_some_and(names_a_path)
+        {
+            return self.refuse(file, "`toolchain.channel` is a path");
         }
         Ok(())
     }
@@ -262,11 +274,20 @@ impl Settings<'_> {
                 return self.refuse(file, &format!("`env.{name}` reaches every tool"));
             }
         }
-        let build = config.get("build").into_iter();
-        let targets = config.get("target").and_then(Value::as_table);
-        for table in build.chain(targets.into_iter().flat_map(Table::values)) {
+        let build = config
+            .get("build")
+            .map(|table| ("build".to_owned(), table))
+            .into_iter();
+        let targets = config
+            .get("target")
+            .and_then(Value::as_table)
+            .into_iter()
+            .flatten()
+            .map(|(name, table)| (format!("target.{name}"), table));
+        for (owner, table) in build.chain(targets) {
             if let Some(flag) = table.get("rustflags").and_then(refused_flag) {
-                return self.refuse(file, &format!("the compiler flag `{flag}`"));
+                let reason = format!("`{owner}.rustflags` has the compiler flag `{flag}`");
+                return self.refuse(file, &reason);
             }
         }
         for included in self.included(file, config.get("include"))? {
@@ -318,6 +339,9 @@ fn refused_flag(flags: &Value) -> Option<String> {
     }
     let mut flags = flags.iter();
     while let Some(flag) = flags.next() {
+        if BARE_FLAGS.contains(flag) {
+            continue;
+        }
         let Some((option, attached)) = split_flag(flag) else {
             return Some((*flag).to_owned());
         };
@@ -403,7 +427,7 @@ mod tests {
             ("include = [1]\n", "`include` entry"),
             (
                 "build.rustflags = \"-Zcodegen-backend=x\"\n",
-                "`-Zcodegen-backend=x`",
+                "`build.rustflags` has the compiler flag `-Zcodegen-backend=x`",
             ),
             (
                 "build.rustflags = [\"-gZcodegen-backend=x\"]\n",
@@ -417,7 +441,7 @@ mod tests {
             ),
             (
                 "[target.'cfg(all())']\nrustflags = [\"-Z\", \"x\"]\n",
-                "`-Z`",
+                "`target.cfg(all()).rustflags` has the compiler flag `-Z`",
             ),
         ] {
             assert_refused(&[(CONFIG, config)], named);
@@ -435,6 +459,12 @@ mod tests {
                 &[(CONFIG, include), (".cargo/more.toml", PRELOAD)],
                 ".cargo/more.toml may",
             );
+        }
+        for (text, named) in [
+            ("[toolchain]\npath = \"tc\"\n", "`toolchain.path`"),
+            ("[toolchain]\nchannel = \"/tc\"\n", "`toolchain.channel`"),
+        ] {
+            assert_refused(&[("rust-toolchain.toml", text)], named);
         }
         for (file, text) in [
             (
@@ -491,9 +521,23 @@ mod tests {
                 CONFIG,
                 "[target.'cfg(unix)']\nrustflags = \"-Lnative=/lib -C target-feature=+crt-static\"\n",
             ),
+            (CONFIG, "build.rustflags = [\"-g\", \"-O\"]\n"),
             ("tests/fixture/.cargo/config.toml", PRELOAD),
         ] {
             open(&[(file, text)], RepositoryTrust::Checked).expect(text);
         }
+    }
+
+    #[test]
+    fn the_settings_of_a_member_below_a_root_manifest_are_not_read() {
+        open(
+            &[
+                ("Cargo.toml", "[workspace]\nmembers = [\"sub\"]\n"),
+                ("sub/Cargo.toml", ""),
+                ("sub/.cargo/config.toml", PRELOAD),
+            ],
+            RepositoryTrust::Checked,
+        )
+        .expect("no Rust tool starts in the member");
     }
 }

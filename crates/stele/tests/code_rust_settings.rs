@@ -1,0 +1,100 @@
+//! A Rust repository whose settings can run a program is refused on every
+//! command before a Rust tool starts, so none of these runs needs one.
+
+use std::path::Path;
+use std::process::{Command, Output};
+
+fn run(program: &str, directory: &Path, args: &[&str]) -> Output {
+    Command::new(program)
+        .args(args)
+        .current_dir(directory)
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .expect("run command")
+}
+
+fn stele(repo: &Path, args: &[&str]) -> (Option<i32>, String) {
+    let output = run(env!("CARGO_BIN_EXE_stele"), repo, args);
+    let text = [output.stdout, output.stderr].concat();
+    (
+        output.status.code(),
+        String::from_utf8(text).expect("UTF-8 output"),
+    )
+}
+
+fn repository() -> tempfile::TempDir {
+    let repo = tempfile::tempdir().expect("create repository");
+    for (path, text) in [
+        (
+            "Cargo.toml",
+            "[package]\nname = \"tiny\"\nversion = \"0.1.0\"\n",
+        ),
+        ("src/lib.rs", "pub fn answer() -> u32 {\n    42\n}\n"),
+        (".cargo/config.toml", "[env]\nAPP_MODE = \"test\"\n"),
+    ] {
+        let path = repo.path().join(path);
+        std::fs::create_dir_all(path.parent().expect("a parent")).expect("create directory");
+        std::fs::write(path, text).expect("write file");
+    }
+    for args in [
+        &["init", "-q"][..],
+        &["add", "-A"],
+        &[
+            "-c",
+            "user.email=fixture@example.invalid",
+            "-c",
+            "user.name=Synthetic fixture",
+            "commit",
+            "-qm",
+            "start",
+        ],
+    ] {
+        assert!(run("git", repo.path(), args).status.success(), "{args:?}");
+    }
+    repo
+}
+
+const REFUSAL: &str = ".cargo/config.toml may make a Rust tool run a program";
+
+#[test]
+fn required_calls_are_refused_with_exit_one_on_clean_and_dirty_trees() {
+    let repo = repository();
+    for args in [
+        &["code", "extract", "--calls=required"][..],
+        &["code", "extract", "--calls=required", "--dirty"],
+        &["code", "diff", "HEAD", "HEAD", "--calls=required"],
+    ] {
+        let (status, text) = stele(repo.path(), args);
+        assert_eq!(status, Some(1), "{args:?}: {text}");
+        assert!(
+            text.contains(REFUSAL) && text.contains("`env.APP_MODE`"),
+            "{args:?}: {text}"
+        );
+    }
+    let (status, text) = stele(repo.path(), &["code", "extract"]);
+    assert_eq!(status, Some(0), "syntax-only extraction: {text}");
+}
+
+#[test]
+fn trust_lifts_the_refusal() {
+    let repo = repository();
+    let (status, text) = stele(
+        repo.path(),
+        &["code", "extract", "--calls=required", "--trust-repository"],
+    );
+    assert_eq!(status, Some(1), "no Rust tool is on this PATH: {text}");
+    assert!(
+        text.contains("rust-analyzer is not available") && !text.contains(REFUSAL),
+        "{text}"
+    );
+}
+
+#[test]
+fn readiness_reports_the_refusal() {
+    let repo = repository();
+    let (_, text) = stele(repo.path(), &["readiness", "--json", "--path", "."]);
+    assert!(
+        text.contains(REFUSAL) && text.contains("`env.APP_MODE`"),
+        "{text}"
+    );
+}

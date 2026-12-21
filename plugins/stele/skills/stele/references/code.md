@@ -3,7 +3,8 @@
 `stele code` extracts a snapshot of a repository at a commit (files,
 symbols, modules, imports, implementations and, with a resolver, verified
 calls), every fact with its source location. The queries read that
-snapshot. Extraction does not run the project's code, and the same commit
+snapshot. Extraction does not run the project's code unless you pass
+`--trust-repository`, and the same commit
 always gives the same bytes.
 
 ## Extract
