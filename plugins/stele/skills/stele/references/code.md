@@ -29,8 +29,9 @@ stele code report --file snapshot.json
   toolchain the repository pins; a rustup proxy on `PATH` is not enough.
 - With `--calls=required`, a Rust repository whose Cargo, rustup or
   rust-analyzer settings can make those tools run a program it chooses is
-  refused before any tool starts. The message names the file and the
-  setting. Report it; pass `--trust-repository` only when the user says
+  refused before any tool starts. A harmless setting that Stele does not
+  know, such as an `[env]` name of the project's own, is refused too. The
+  message names the file and the setting. Report it; pass `--trust-repository` only when the user says
   they trust the repository. The check covers known settings and is no
   sandbox: extract hostile code in a container.
 - Extraction refuses a dirty worktree so a snapshot always names its commit.

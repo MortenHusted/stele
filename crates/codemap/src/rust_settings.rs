@@ -76,7 +76,7 @@ const KNOWN_SETTINGS: [&str; 21] = [
 
 /// Cargo hands `[env]` to every process it starts, and a loader, a shell or
 /// rustup acts on names that no list of dangerous names can exhaust.
-const INERT_ENV: [&str; 18] = [
+const INERT_ENV: [&str; 23] = [
     "CARGO_RUSTC_CURRENT_DIR",
     "CARGO_WORKSPACE_DIR",
     "CARGO_WORKSPACE_ROOT_DIR",
@@ -85,6 +85,11 @@ const INERT_ENV: [&str; 18] = [
     "CXX",
     "INSTA_WORKSPACE_ROOT",
     "LIBSQLITE3_FLAGS",
+    "OPENSSL_DIR",
+    "OPENSSL_INCLUDE_DIR",
+    "OPENSSL_LIB_DIR",
+    "OPENSSL_NO_VENDOR",
+    "OPENSSL_STATIC",
     "MACOSX_DEPLOYMENT_TARGET",
     "RUST_BACKTRACE",
     "RUST_LIB_BACKTRACE",
@@ -102,8 +107,9 @@ const INERT_ENV: [&str; 18] = [
 const INERT_ENV_PREFIXES: [&str; 6] =
     ["CARGO_TERM_", "CC_", "CFLAGS", "CMAKE_", "CXXFLAGS", "CXX_"];
 
-/// Part of every name that the build script of a `*-sys` crate reads.
-const SYS_CRATE_ENV: &str = "_SYS_";
+/// Parts of names that the build scripts of `jemalloc-sys` and `aws-lc-sys`
+/// read, alone or after a target prefix.
+const INERT_ENV_PARTS: [&str; 2] = ["AWS_LC_SYS_", "JEMALLOC_SYS_WITH_"];
 
 /// `-Z` options that change how rustc compiles but name no file to load.
 const INERT_UNSTABLE_OPTIONS: [&str; 4] = [
@@ -115,7 +121,7 @@ const INERT_UNSTABLE_OPTIONS: [&str; 4] = [
 
 const BARE_FLAGS: [&str; 2] = ["-O", "-g"];
 
-const VALUED_LONG_FLAGS: [&str; 8] = [
+const VALUED_LONG_FLAGS: [&str; 10] = [
     "--allow",
     "--cap-lints",
     "--cfg",
@@ -123,12 +129,14 @@ const VALUED_LONG_FLAGS: [&str; 8] = [
     "--codegen",
     "--deny",
     "--forbid",
+    "--force-warn",
+    "--remap-path-prefix",
     "--warn",
 ];
 
 const VALUED_SHORT_FLAGS: [&str; 8] = ["-A", "-C", "-D", "-F", "-L", "-W", "-Z", "-l"];
 
-const INERT_CODEGEN_OPTIONS: [&str; 32] = [
+const INERT_CODEGEN_OPTIONS: [&str; 34] = [
     "code-model",
     "codegen-units",
     "control-flow-guard",
@@ -150,6 +158,8 @@ const INERT_CODEGEN_OPTIONS: [&str; 32] = [
     "linker-plugin-lto",
     "lto",
     "no-redzone",
+    "no-vectorize-loops",
+    "no-vectorize-slp",
     "opt-level",
     "overflow-checks",
     "panic",
@@ -356,7 +366,7 @@ impl Settings<'_> {
 
 fn inert_env(name: &str) -> bool {
     INERT_ENV.contains(&name)
-        || name.contains(SYS_CRATE_ENV)
+        || INERT_ENV_PARTS.iter().any(|part| name.contains(part))
         || INERT_ENV_PREFIXES
             .iter()
             .any(|prefix| name.starts_with(prefix))
@@ -467,6 +477,7 @@ mod tests {
             (PRELOAD, "`env.LD_PRELOAD`"),
             ("[env]\n\"PA\\u0054H\" = \"tc\"\n", "`env.PATH`"),
             ("env = 1\n", "`env` is not a table"),
+            ("env.OPENSSL_CONF = \"x\"\n", "`env.OPENSSL_CONF`"),
             ("[host]\nlinker = \"x\"\n", "`host`"),
             ("[build\n", "not valid TOML"),
             ("include = [1]\n", "`include` entry"),
@@ -578,6 +589,11 @@ mod tests {
                 CONFIG,
                 "build.rustflags = \"-Zshare-generics=y -Z threads=8\"\n",
             ),
+            (
+                CONFIG,
+                "build.rustflags = \"--force-warn=unused --remap-path-prefix a=b -Cno-vectorize-loops\"\n",
+            ),
+            (CONFIG, "env.OPENSSL_STATIC = \"1\"\n"),
             ("tests/fixture/.cargo/config.toml", PRELOAD),
         ] {
             open(&[(file, text)], RepositoryTrust::Checked).expect(text);
