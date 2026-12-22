@@ -55,7 +55,7 @@ still resolve an ordinary call. The real application is never executed.
 Snapshots, logs, executable/input digests and results remain in the new output
 directory outside Git. `result.json` is written only after every gate passes.
 Hosted CI tests the scorer's refusals, prepares rust-analyzer, rust-src and
-the locked fixture dependencies, and runs the four native Rust semantic
+the locked fixture dependencies, and runs the five native Rust semantic
 tests offline with named passing witnesses. The full public application gate
 requires its separately prepared operator.
 
