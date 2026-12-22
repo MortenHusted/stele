@@ -205,7 +205,9 @@ unsupported shapes.
   those tools run a program the repository chooses. A setting that Stele does
   not know to be harmless, such as an `[env]` name of your own, is refused
   too. `--trust-repository` lifts the refusal. The check covers known settings
-  and is no sandbox, so extract hostile code in a container.
+  and is no sandbox, so extract hostile code in a container. A toolchain that
+  the repository pins and you lack is reported, not installed; that needs
+  rustup 1.28.1 or later.
 
 ## Install
 
