@@ -186,8 +186,8 @@ fn refuse_program_settings(root: &Path) -> Result<()> {
             }
         }
         // When both names of a file exist, the tool reads one and ignores the
-        // other. Which one is up to the toolchain that the repository pins, so
-        // both have to be harmless.
+        // other. Both have to be harmless, so that the check does not depend
+        // on which one the installed version prefers.
         for name in ["rust-toolchain", "rust-toolchain.toml"] {
             settings.check_toolchain(&directory.join(name))?;
         }

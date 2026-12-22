@@ -21,7 +21,7 @@ plan rust_repository_settings {
   decision refuse_before_the_first_tool {
     governs: [program_settings_are_refused]
     text: "Read the settings of every directory a Rust tool starts in, accept only what is known to be inert, and refuse the rest before rust-analyzer --version, which rustup already resolves through the repository's toolchain file. Where a directory holds both names of one file, check both."
-    rejected: "Overriding settings through the environment alone: it closes build.rustc and the wrappers, but Cargo has no override for its [env] table and rustup none that keeps a repository's toolchain channel. Emptying the rustflags: it drops the repository's --cfg flags and loses call edges. A list of dangerous names: loaders, rustup and rustc accept more names than a list can hold. Checking only the file that Cargo or rustup prefers today: the repository pins the toolchain, so it also picks which rule applies. A sandbox for the Rust tools: stronger, but a separate design per operating system."
+    rejected: "Overriding settings through the environment alone: it closes build.rustc and the wrappers, but Cargo has no override for its [env] table and rustup none that keeps a repository's toolchain channel. Emptying the rustflags: it drops the repository's --cfg flags and loses call edges. A list of dangerous names: loaders, rustup and rustc accept more names than a list can hold. Checking only the file that Cargo or rustup prefers today: the check would then depend on the precedence rule of the installed version. A sandbox for the Rust tools: stronger, but a separate design per operating system."
   }
   decision trust_is_given_per_extraction {
     governs: [program_settings_are_refused]
