@@ -1,20 +1,37 @@
 //! A Rust repository whose settings can run a program is refused on every
 //! command before a Rust tool starts, so none of these runs needs one.
 
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 use std::process::{Command, Output};
 
-fn run(program: &str, directory: &Path, args: &[&str]) -> Output {
-    Command::new(program)
-        .args(args)
-        .current_dir(directory)
-        .env("PATH", "/usr/bin:/bin")
-        .output()
-        .expect("run command")
+fn run(program: &str, directory: &Path, args: &[&str], path: Option<&Path>) -> Output {
+    let mut command = Command::new(program);
+    command.args(args).current_dir(directory);
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
+    command.output().expect("run command")
+}
+
+/// A `PATH` directory that holds Git and no Rust tool.
+fn git_only() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().expect("create PATH directory");
+    let path = std::env::var_os("PATH").expect("a PATH");
+    let git = std::env::split_paths(&path)
+        .map(|entry| entry.join("git"))
+        .find(|git| git.is_file())
+        .expect("Git on the PATH");
+    symlink(git, directory.path().join("git")).expect("link Git");
+    directory
 }
 
 fn stele(repo: &Path, args: &[&str]) -> (Option<i32>, String) {
-    let output = run(env!("CARGO_BIN_EXE_stele"), repo, args);
+    stele_with(git_only().path(), repo, args)
+}
+
+fn stele_with(path: &Path, repo: &Path, args: &[&str]) -> (Option<i32>, String) {
+    let output = run(env!("CARGO_BIN_EXE_stele"), repo, args, Some(path));
     let text = [output.stdout, output.stderr].concat();
     (
         output.status.code(),
@@ -49,7 +66,10 @@ fn repository() -> tempfile::TempDir {
             "start",
         ],
     ] {
-        assert!(run("git", repo.path(), args).status.success(), "{args:?}");
+        assert!(
+            run("git", repo.path(), args, None).status.success(),
+            "{args:?}"
+        );
     }
     repo
 }
@@ -91,17 +111,32 @@ fn an_uncommitted_setting_is_refused_too() {
 }
 
 #[test]
-fn trust_lifts_the_refusal() {
+fn trust_lifts_the_refusal_and_the_missing_tool_is_named() {
+    const TRUSTED: &[&str] = &["code", "extract", "--calls=required", "--trust-repository"];
+    const INSTALL: &str = "rustup component add rust-analyzer";
     let repo = repository();
-    let (status, text) = stele(
-        repo.path(),
-        &["code", "extract", "--calls=required", "--trust-repository"],
-    );
+    let tools = git_only();
+
+    let (status, text) = stele_with(tools.path(), repo.path(), TRUSTED);
+    assert_eq!(status, Some(1), "no Rust tool is on this PATH: {text}");
     assert!(!text.contains(REFUSAL), "{text}");
-    // Some systems install Rust tools in /usr/bin.
     assert!(
-        status == Some(0) || text.contains("rust-analyzer is not available"),
-        "{text}"
+        text.contains("failed to run rustc") && !text.contains(INSTALL),
+        "without a compiler: {text}"
+    );
+
+    let sysroot = tempfile::tempdir().expect("create sysroot");
+    std::fs::create_dir(sysroot.path().join("bin")).expect("create directory");
+    std::fs::write(sysroot.path().join("bin/rustc"), "").expect("write compiler");
+    let rustc = tools.path().join("rustc");
+    let script = format!("#!/bin/sh\necho '{}'\n", sysroot.path().display());
+    std::fs::write(&rustc, script).expect("write script");
+    std::fs::set_permissions(&rustc, PermissionsExt::from_mode(0o755)).expect("make executable");
+    let (status, text) = stele_with(tools.path(), repo.path(), TRUSTED);
+    assert_eq!(status, Some(1), "no rust-analyzer is on this PATH: {text}");
+    assert!(
+        text.contains("failed to run rust-analyzer") && text.contains(INSTALL),
+        "without rust-analyzer: {text}"
     );
 }
 
