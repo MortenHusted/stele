@@ -97,9 +97,10 @@ fn trust_lifts_the_refusal() {
         repo.path(),
         &["code", "extract", "--calls=required", "--trust-repository"],
     );
-    assert_eq!(status, Some(1), "no Rust tool is on this PATH: {text}");
+    assert!(!text.contains(REFUSAL), "{text}");
+    // Some systems install Rust tools in /usr/bin.
     assert!(
-        text.contains("rust-analyzer is not available") && !text.contains(REFUSAL),
+        status == Some(0) || text.contains("rust-analyzer is not available"),
         "{text}"
     );
 }
