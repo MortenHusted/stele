@@ -43,7 +43,8 @@ pub struct RustcIdentity {
 }
 
 /// Start `program` through the toolchain that `workspace` selects. Rustup may
-/// neither install a toolchain that is missing nor check for updates.
+/// neither install a toolchain that is missing nor check for updates. Rustup
+/// reads `RUSTUP_AUTO_INSTALL` from 1.28.1 on.
 fn rustup_tool(program: &str, workspace: &RustWorkspace) -> Command {
     let mut command = Command::new(program);
     command
@@ -729,6 +730,22 @@ mod tests {
             .and_then(std::ffi::OsStr::to_str);
         let expected_offline = policy.cargo_offline.to_string();
         assert_eq!(offline, Some(expected_offline.as_str()));
+    }
+
+    #[test]
+    fn rustup_may_not_install_a_toolchain_for_any_tool() {
+        let workspace = workspace(".");
+        for command in [
+            rustup_tool("rustc", &workspace),
+            rust_tool("cargo", &workspace).expect("cargo command"),
+            rust_analyzer_command(&workspace).expect("rust-analyzer command"),
+        ] {
+            let install = command
+                .get_envs()
+                .find(|(key, _)| *key == "RUSTUP_AUTO_INSTALL")
+                .and_then(|(_, value)| value);
+            assert_eq!(install, Some(std::ffi::OsStr::new("0")), "{command:?}");
+        }
     }
 
     #[test]
