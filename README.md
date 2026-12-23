@@ -512,8 +512,11 @@ never a proof that extraction captured all calls.
 
 Architecture and symbols require a positive coverage-admission expectation as
 well as zero findings. Missing, empty, syntax-only, or below-threshold evidence
-is inconclusive: `stele spec check` reports its existing incomplete status and
-exits nonzero, even when guarded absence findings are empty. Hotspots retains
+is inconclusive: the evidence then leaves the claims about absent calls out,
+the check reports incomplete and exits nonzero, and standard error names the
+condition that failed. One call into the standard library or another crate is
+enough to stay below the default threshold;
+`stele code refactor` lists orphans as candidates to read. Hotspots retains
 its complexity-based behavior; census metadata adds no coverage gate to it.
 
 With LemmaSpec 0.4, `stele code evidence --readable` emits explicit

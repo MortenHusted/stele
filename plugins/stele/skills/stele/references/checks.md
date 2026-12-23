@@ -72,8 +72,13 @@ command `handle`. Declare anything else with `--entry`, for any checker.
 Architecture and symbols only conclude something when the call graph is
 admitted. The default admission policy needs every recognized call site
 resolved to an exact in-repository target (1000 per mille), a semantic
-extraction, and no parse errors or skipped files. Below that the check
-reports incomplete and exits nonzero, even with no findings.
+extraction, and no parse errors or skipped files. One call into the
+standard library or another crate is enough to stay below that.
+Below that the check reports incomplete, exits nonzero, leaves out its claims
+about absent calls and names the failed condition on standard error. Those
+claims were not checked; never report them as clean. For candidates to read,
+use the orphans of `stele code refactor --calls required`, which are
+heuristic.
 `--min-call-coverage-per-mille N` lowers the threshold and keeps the other
 guards; say that you lowered it. Even 1000 is an admission policy, not
 proof that every call was captured: unresolved dynamic dispatch can hide a
