@@ -546,17 +546,11 @@ fn unresolved_dispatcher_and_missing_or_rejected_admission_never_pass_absence_ch
                 "{report}"
             );
             assert!(
-                found(&report, absence).is_empty(),
-                "absence must be guarded: {report}"
+                !report.to_string().contains(absence),
+                "a claim nothing checked must not be listed: {report}"
             );
         };
         assert_inconclusive(&evidence);
-        let missing = evidence
-            .lines()
-            .filter(|line| !line.contains("relation: coverage_input "))
-            .collect::<Vec<_>>()
-            .join("\n");
-        assert_inconclusive(&missing);
 
         let mut empty = snapshot.clone();
         empty.call_sites.clear();
@@ -633,6 +627,54 @@ fn unresolved_dispatcher_and_missing_or_rejected_admission_never_pass_absence_ch
                 .contains("no path in observed graph under entry-point policy {entry_policy}")
         );
     }
+}
+
+#[test]
+fn the_rules_find_no_absence_in_evidence_that_lost_its_coverage() {
+    for (checker, absence) in [
+        (
+            Checker::Architecture,
+            "no_observed_unreferenced_production_files",
+        ),
+        (Checker::Symbols, "no_observed_unreached_symbols"),
+    ] {
+        let admitted = Options {
+            min_call_coverage_per_mille: 500,
+            ..options(checker)
+        };
+        let evidence = project(&common::dispatcher_snapshot(), &admitted)
+            .expect("projection")
+            .lines()
+            .filter(|line| !line.contains("relation: coverage_input "))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let (code, report) = check(checker, &evidence);
+        assert_ne!(code, 0, "{report}");
+        assert!(
+            found(&report, "coverage_is_admitted").is_empty(),
+            "{report}"
+        );
+        assert!(found(&report, absence).is_empty(), "{report}");
+    }
+}
+
+#[test]
+fn a_core_that_reaches_presentation_is_found_without_admission() {
+    let mut snapshot = common::rust_snapshot(false);
+    let mut site = snapshot.call_sites[0].clone();
+    site.category = codemap_graph::schema::CallSiteCategory::Unmapped;
+    snapshot.call_sites.push(site);
+    snapshot.report = common::report_for(&snapshot);
+    let evidence = project(&snapshot, &architecture_options()).expect("projection");
+    let (_, report) = check(Checker::Architecture, &evidence);
+    assert!(
+        found(&report, "coverage_is_admitted").is_empty(),
+        "{report}"
+    );
+    assert!(
+        !found(&report, "core_stays_out_of_presentation").is_empty(),
+        "{report}"
+    );
 }
 
 #[test]

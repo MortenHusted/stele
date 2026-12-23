@@ -1,0 +1,46 @@
+// Unadmitted claims: a check whose call graph is not admitted never shows
+// a claim about absent calls as met.
+// `stele plan check plans/unadmitted-claims.stele` checks it.
+plan unadmitted_claims {
+  use "../intent/catalog.stele" as intent
+
+  definition unadmitted_claims_are_left_out {
+    refines: intent.fails_closed
+    realized_by: [
+      "rust:crates/codemap-lemmaspec/src/lib.rs#project_output",
+      "rust:crates/codemap-lemmaspec/src/cli.rs#project_evidence",
+    ]
+    text: "When the call graph is not admitted, the symbols and architecture checks report only the claims that do not rest on absent calls, plus the failed admission, and say on standard error which admission condition failed."
+    examples: [
+      "A snapshot has 1 of 2 calls resolved in the repository. stele check symbols exits 1, reports coverage_is_admitted as failed, and does not list no_observed_unreached_symbols at all.",
+      "The same check with --min-call-coverage-per-mille 0 lists no_observed_unreached_symbols with its findings.",
+      "A snapshot has a parse error. stele check symbols names the file on standard error and says that no threshold admits it.",
+      "stele check architecture on an unadmitted snapshot still reports a core symbol that reaches presentation code.",
+    ]
+  }
+
+  decision leave_the_claim_out {
+    governs: [unadmitted_claims_are_left_out]
+    text: "Leave the claims that the admission guards out of the evidence when it is not admitted. The one-step check and the manual steps share that evidence, so both reports change together, in text and in JSON."
+    rejected: "Printing a third state beside ok and FAIL: it changes the report format of every specification for one policy. Failing the claim itself: it would report unreached symbols that nobody found."
+  }
+  decision keep_the_admission_threshold {
+    governs: [unadmitted_claims_are_left_out]
+    text: "Keep 1000 per mille and the parse-error guard. The snapshot does not record which functions are tests, which methods implement an outside trait, or where a function is passed as a value, so a check that admits more reports live code as unreached."
+    rejected: "A lower default, or leaving standard-library and external calls out of the ratio: on Stele itself most of the symbols it would then report are in use. Withholding symbols whose name occurs at an unresolved call: on Stele it still leaves mostly symbols that are in use."
+  }
+
+  change leave_out_unadmitted_claims {
+    follows: [leave_the_claim_out, keep_the_admission_threshold]
+    serves: [unadmitted_claims_are_left_out]
+    touches: [
+      "rust:crates/codemap-lemmaspec/src/lib.rs#project_output",
+      "rust:crates/codemap-lemmaspec/src/cli.rs#project_evidence",
+      "crates/codemap-lemmaspec/tests/evidence.rs",
+      "crates/stele/tests/check.rs",
+      "README.md",
+      "plugins/stele/skills/stele/references/checks.md",
+    ]
+    text: "Emit the guarded expectations only when the coverage is admitted, print the failed admission condition, and point the guide to stele code refactor for a list of candidates."
+  }
+}
