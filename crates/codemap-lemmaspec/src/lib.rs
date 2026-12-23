@@ -91,6 +91,13 @@ impl Checker {
         matches!(self, Self::Hotspots)
     }
 
+    /// Whether the checker concludes from calls that are absent, and so
+    /// needs a call graph whose coverage is admitted.
+    #[must_use]
+    pub const fn needs_admission(self) -> bool {
+        matches!(self, Self::Architecture | Self::Symbols)
+    }
+
     /// The relations the evidence may assert: the checker's base
     /// vocabulary, everything its rules do not derive.
     pub const fn base_relations(self) -> &'static [&'static str] {
@@ -136,45 +143,61 @@ impl Checker {
     }
 
     /// Finding relations must be empty; absence checkers additionally
-    /// require a positive coverage-admission result.
-    pub fn expectations(self) -> Vec<Expectation> {
-        let claims: &[(&'static str, &'static str)] = match self {
+    /// require a positive coverage-admission result. The rules derive no
+    /// finding about absent calls unless the coverage is `admitted`, so a
+    /// claim that none was found is stated only then.
+    pub fn expectations(self, admitted: bool) -> Vec<Expectation> {
+        let claims: &[(&'static str, &'static str, Rests)] = match self {
             Self::Architecture => &[
                 (
                     "core_stays_out_of_presentation",
                     "core_depends_on_presentation(S)",
+                    Rests::OnFacts,
                 ),
                 (
                     "no_observed_test_only_production_files",
                     "test_only_production_file(F, _)",
+                    Rests::OnAbsentCalls,
                 ),
                 (
                     "no_observed_unreferenced_production_files",
                     "unreferenced_production_file(F, _)",
+                    Rests::OnAbsentCalls,
                 ),
             ],
             Self::Symbols => &[(
                 "no_observed_unreached_symbols",
                 "unused_production_symbol(S, _)",
+                Rests::OnAbsentCalls,
             )],
-            Self::Hotspots => &[("no_hotspot_entry_points", "hotspot_entry_point(S)")],
+            Self::Hotspots => &[(
+                "no_hotspot_entry_points",
+                "hotspot_entry_point(S)",
+                Rests::OnFacts,
+            )],
             Self::Citations => &[
-                ("no_invalid_locations", "invalid_location(R)"),
+                (
+                    "no_invalid_locations",
+                    "invalid_location(R)",
+                    Rests::OnFacts,
+                ),
                 (
                     "no_semantically_unverified_claims",
                     "semantic_support_unverified(R)",
+                    Rests::OnFacts,
                 ),
             ],
         };
         let mut expectations: Vec<_> = claims
             .iter()
-            .map(|(id, query)| Expectation {
+            .filter(|(_, _, rests)| admitted || *rests == Rests::OnFacts)
+            .map(|(id, query, _)| Expectation {
                 id,
                 query,
                 count: 0,
             })
             .collect();
-        if matches!(self, Self::Architecture | Self::Symbols) {
+        if self.needs_admission() {
             expectations.insert(
                 0,
                 Expectation {
@@ -190,6 +213,13 @@ impl Checker {
     fn declares(self, relation: &str) -> bool {
         self.base_relations().contains(&relation)
     }
+}
+
+/// What a checker's claim that it found nothing rests on.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Rests {
+    OnFacts,
+    OnAbsentCalls,
 }
 
 impl std::str::FromStr for Checker {
@@ -288,6 +318,8 @@ pub fn project_readable(snapshot: &Snapshot, options: &Options) -> Result<String
 pub struct Projection {
     pub evidence: String,
     pub selection: Option<serde_json::Value>,
+    /// Why the call graph was not admitted, for a checker that needs it.
+    pub not_admitted: Option<String>,
 }
 
 pub fn project_output(
@@ -374,6 +406,9 @@ pub fn project_output(
             "public_api": selected("public_api"),
         })
     });
+    let refusal = coverage::Coverage::from_snapshot(snapshot)
+        .refusal(options.min_call_coverage_per_mille, &snapshot.report);
+    let expectations = checker.expectations(refusal.is_none());
     let evidence = if readable {
         let labels = labels(snapshot, &facts);
         let notes = doc.join("\n");
@@ -381,7 +416,7 @@ pub fn project_output(
             &[question(checker).into()],
             &spec,
             &facts,
-            &checker.expectations(),
+            &expectations,
             Some(&lemmaspec::Readable {
                 snapshot_id: &snapshot.identity.snapshot_id,
                 notes: &notes,
@@ -389,11 +424,12 @@ pub fn project_output(
             }),
         )
     } else {
-        lemmaspec::render(&doc, &spec, &facts, &checker.expectations())
+        lemmaspec::render(&doc, &spec, &facts, &expectations)
     };
     Ok(Projection {
         evidence,
         selection,
+        not_admitted: refusal.filter(|_| checker.needs_admission()),
     })
 }
 

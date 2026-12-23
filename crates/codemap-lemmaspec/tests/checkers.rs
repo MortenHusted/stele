@@ -68,7 +68,7 @@ fn the_adapter_asserts_exactly_the_relations_each_checker_leaves_to_evidence() {
 fn each_claim_queries_a_relation_the_checker_derives() {
     for checker in Checker::ALL {
         let derived = derived(checker.source());
-        for expectation in checker.expectations() {
+        for expectation in checker.expectations(true) {
             let relation = expectation.query.split('(').next().expect("atom");
             assert!(
                 derived.contains(relation),

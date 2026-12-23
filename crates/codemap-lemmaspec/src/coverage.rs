@@ -1,7 +1,7 @@
 //! Admission to conditional absence checks over the observed graph.
 //! This policy never establishes parser or runtime completeness.
 
-use codemap_graph::schema::{CallSiteCategory, Language, Snapshot};
+use codemap_graph::schema::{CallSiteCategory, Language, Report, Snapshot};
 
 pub const POLICY: &str = "observed-call-coverage/v1";
 pub const DEFAULT_MIN_PER_MILLE: u16 = 1000;
@@ -73,5 +73,47 @@ impl Coverage {
             && self.parse_errors == 0
             && self.files_skipped == 0
             && self.per_mille.is_some_and(|ratio| ratio >= minimum)
+    }
+
+    /// Every condition that keeps the coverage from being admitted, or
+    /// `None` when it is. `report` names the files with parse errors.
+    pub fn refusal(&self, minimum: u16, report: &Report) -> Option<String> {
+        if self.admitted(minimum) {
+            return None;
+        }
+        let mut reasons = Vec::new();
+        if !self.semantic {
+            reasons.push("the snapshot has no verified calls".to_string());
+        }
+        if self.parse_errors > 0 {
+            let files: Vec<&str> = report
+                .parse_error_files
+                .keys()
+                .map(String::as_str)
+                .collect();
+            let place = if files.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", files.join(", "))
+            };
+            reasons.push(format!("parse errors: {}{place}", self.parse_errors));
+        }
+        if self.files_skipped > 0 {
+            reasons.push(format!("skipped files: {}", self.files_skipped));
+        }
+        if self.recognized == 0 {
+            reasons.push("no call site was recognized".to_string());
+        }
+        let threshold_decides = reasons.is_empty();
+        if let Some(ratio) = self.per_mille.filter(|ratio| *ratio < minimum) {
+            reasons.push(format!(
+                "{} of {} call sites resolve to a definition in this repository, {ratio} per mille where the minimum is {minimum}",
+                self.resolved, self.recognized
+            ));
+        }
+        if !threshold_decides {
+            reasons.push("no --min-call-coverage-per-mille value admits it".to_string());
+        }
+        Some(reasons.join("; "))
     }
 }

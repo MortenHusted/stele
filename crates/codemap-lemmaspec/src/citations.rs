@@ -151,7 +151,7 @@ pub fn project(snapshot: &Snapshot, options: &Options, markdown: &str) -> Result
         .spec_name
         .clone()
         .unwrap_or_else(|| lemmaspec::spec_name(&snapshot.identity.repository.id));
-    let mut expectations = Checker::Citations.expectations();
+    let mut expectations = Checker::Citations.expectations(true);
     expectations.insert(
         0,
         lemmaspec::Expectation {

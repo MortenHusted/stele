@@ -18,7 +18,8 @@ fn snapshot() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../codemap-topology/tests/fixtures/rust.json")
 }
 
-fn manual(checker: &str, snapshot: &Path, json: bool) -> Output {
+/// The report of the manual steps, and what projecting the evidence said.
+fn manual(checker: &str, snapshot: &Path, json: bool) -> (Output, String) {
     let directory = tempfile::tempdir().expect("tempdir");
     let evidence = directory.path().join("evidence.stele");
     let rules = directory.path().join(format!("{checker}.stele"));
@@ -44,7 +45,29 @@ fn manual(checker: &str, snapshot: &Path, json: bool) -> Output {
     if json {
         args.push("--json");
     }
-    stele(&args)
+    let notes = String::from_utf8(projected.stderr).expect("UTF-8 output");
+    (stele(&args), notes)
+}
+
+/// The fixture with its report changed, written where `stele` can read it.
+fn altered(change: impl FnOnce(&mut serde_json::Value)) -> tempfile::NamedTempFile {
+    let text = std::fs::read_to_string(snapshot()).expect("read fixture");
+    let mut value = serde_json::from_str(&text).expect("JSON snapshot");
+    change(&mut value);
+    let file = tempfile::NamedTempFile::new().expect("create file");
+    std::fs::write(file.path(), value.to_string()).expect("write snapshot");
+    file
+}
+
+fn check(checker: &str, snapshot: &Path, more: &[&str]) -> (Option<i32>, String, String) {
+    let mut args = vec!["check", checker, "--snapshot", snapshot.to_str().unwrap()];
+    args.extend(more);
+    let output = stele(&args);
+    (
+        output.status.code(),
+        String::from_utf8(output.stdout).expect("UTF-8 output"),
+        String::from_utf8(output.stderr).expect("UTF-8 output"),
+    )
 }
 
 /// intent: example check_equals_manual_steps exemplifies check_matches_manual_steps on cli
@@ -53,7 +76,7 @@ fn one_step_matches_the_manual_sequence_byte_for_byte() {
     let snapshot = snapshot();
     for checker in ["architecture", "symbols"] {
         for json in [false, true] {
-            let expected = manual(checker, &snapshot, json);
+            let (expected, notes) = manual(checker, &snapshot, json);
             let mut args = vec!["check", checker, "--snapshot", snapshot.to_str().unwrap()];
             if json {
                 args.push("--json");
@@ -61,7 +84,8 @@ fn one_step_matches_the_manual_sequence_byte_for_byte() {
             let actual = stele(&args);
             assert_eq!(actual.status.code(), expected.status.code(), "{checker}");
             assert_eq!(actual.stdout, expected.stdout, "{checker} json={json}");
-            assert!(actual.stderr.is_empty(), "{actual:?}");
+            let said = String::from_utf8(actual.stderr).expect("UTF-8 output");
+            assert!(notes.starts_with(&said), "{notes}\n{said}");
         }
     }
 }
@@ -74,6 +98,64 @@ fn an_open_expectation_exits_one_and_names_it() {
     assert_eq!(output.status.code(), Some(1));
     let report = String::from_utf8_lossy(&output.stdout);
     assert!(report.contains("[FAIL] coverage_is_admitted"), "{report}");
+}
+
+#[test]
+fn a_claim_about_absent_calls_is_listed_only_when_the_call_graph_is_admitted() {
+    let snapshot = snapshot();
+    for (checker, claims) in [
+        ("symbols", &["no_observed_unreached_symbols"][..]),
+        (
+            "architecture",
+            &[
+                "no_observed_test_only_production_files",
+                "no_observed_unreferenced_production_files",
+            ],
+        ),
+    ] {
+        for json in [&[][..], &["--json"]] {
+            let (status, report, notes) = check(checker, &snapshot, json);
+            assert_eq!(status, Some(1), "{report}");
+            assert!(report.contains("coverage_is_admitted"), "{report}");
+            for claim in claims {
+                assert!(!report.contains(claim), "{report}");
+            }
+            assert!(notes.contains("where the minimum is 1000"), "{notes}");
+            assert!(!notes.contains("no --min-call-coverage"), "{notes}");
+
+            let lowered = [&["--min-call-coverage-per-mille", "0"], json].concat();
+            let (_, report, notes) = check(checker, &snapshot, &lowered);
+            for claim in claims {
+                assert!(report.contains(claim), "{report}");
+            }
+            assert_eq!(notes, "");
+        }
+    }
+}
+
+#[test]
+fn a_parse_error_is_named_as_beyond_any_threshold() {
+    let snapshot = altered(|snapshot| {
+        let file = snapshot["files"][0]["rel_path"].clone();
+        let file = file.as_str().expect("a path");
+        snapshot["report"]["parse_errors"] = 1.into();
+        snapshot["report"]["parse_error_files"] = serde_json::json!({ file: 1 });
+    });
+    let (status, report, notes) = check(
+        "symbols",
+        snapshot.path(),
+        &["--min-call-coverage-per-mille", "0"],
+    );
+    assert_eq!(status, Some(1), "{report}{notes}");
+    assert!(
+        !report.contains("no_observed_unreached_symbols"),
+        "{report}"
+    );
+    assert!(notes.contains("parse errors: 1 (src/"), "{notes}");
+    assert!(
+        notes.contains("no --min-call-coverage-per-mille value admits it"),
+        "{notes}"
+    );
 }
 
 /// intent: example check_error_exits_two exemplifies exit_status_contract on cli

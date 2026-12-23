@@ -129,13 +129,21 @@ pub fn project_evidence(
         return Ok(Projection {
             evidence: citations::project(snapshot, &options, &markdown)?,
             selection: None,
+            not_admitted: None,
         });
     }
     anyhow::ensure!(
         args.rule_cards.is_none(),
         "--rule-cards is supported only by the citations checker"
     );
-    project_output(snapshot, &options, args.readable)
+    let projection = project_output(snapshot, &options, args.readable)?;
+    if let Some(reason) = &projection.not_admitted {
+        eprintln!(
+            "{}: the call graph is not admitted, so claims about absent calls are left out. Reason: {reason}",
+            checker.name()
+        );
+    }
+    Ok(projection)
 }
 
 /// Read and parse a versioned snapshot JSON file.
@@ -169,6 +177,7 @@ fn run(command: Command) -> Result<()> {
             let Projection {
                 evidence,
                 selection,
+                ..
             } = project_evidence(&snapshot, checker, projection)?;
             if let Some(path) = &out {
                 anyhow::ensure!(
