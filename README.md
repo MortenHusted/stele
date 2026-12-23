@@ -200,7 +200,14 @@ unsupported shapes.
 - `stele code extract`, `validate`, and `report`; `--calls=required` for
   semantic mode (fails closed if rust-analyzer, or the Ruby, PHP, or Go
   tool bundle, is absent or drifted from its pinned lockfile, or if gopls
-  cannot load the workspace).
+  cannot load the workspace). For Rust it also refuses, before any tool
+  starts, a repository whose Cargo, rustup or rust-analyzer settings can make
+  those tools run a program the repository chooses. A setting that Stele does
+  not know to be harmless, such as an `[env]` name of your own, is refused
+  too. `--trust-repository` lifts the refusal. The check covers known settings
+  and is no sandbox, so extract hostile code in a container. A toolchain that
+  the repository pins and you lack is reported, not installed; that needs
+  rustup 1.28.1 or later.
 
 ## Install
 

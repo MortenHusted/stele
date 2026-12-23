@@ -10,6 +10,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use serde::Serialize;
 
+use crate::rust_settings::{RepositoryTrust, RustWorkspace};
 use crate::schema::{Language, measures_policy};
 use crate::{git, go_lsp, js_ts_inventory, php_lsp, ruby_lsp, rust_analyzer};
 
@@ -159,10 +160,18 @@ fn probe_resolver(language: Language, repo_root: &Path) -> ResolverStatus {
 }
 
 fn probe_rust_resolver(repo_root: &Path) -> ResolverStatus {
-    match rust_analyzer::detect_at(repo_root) {
+    let workspace = match RustWorkspace::open(repo_root, RepositoryTrust::Checked) {
+        Ok(workspace) => workspace,
+        Err(refusal) => {
+            return ResolverStatus::Missing {
+                reason: format!("{refusal:#}"),
+            };
+        }
+    };
+    match rust_analyzer::detect_at(&workspace) {
         rust_analyzer::Availability::Present(detail) => ResolverStatus::Ready { detail },
-        rust_analyzer::Availability::Absent => ResolverStatus::Missing {
-            reason: "rust-analyzer is not available for the pinned toolchain (install with `rustup component add rust-analyzer`)".into(),
+        rust_analyzer::Availability::Absent(reason) => ResolverStatus::Missing {
+            reason: format!("rust-analyzer is not available for the pinned toolchain: {reason}"),
         },
     }
 }

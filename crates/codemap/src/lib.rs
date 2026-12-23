@@ -88,6 +88,7 @@ pub(crate) mod ruby_syntax;
 pub(crate) mod runtime;
 pub(crate) mod runtime_images;
 pub(crate) mod rust_analyzer;
+pub(crate) mod rust_settings;
 pub(crate) mod rust_syntax;
 pub(crate) mod twins;
 
@@ -105,7 +106,8 @@ pub use cpp_snapshot::{CppExtractConfig, extract_cpp, extract_cpp_worktree};
 pub use extract::{
     ExtractOptions, extract, extract_at_commit, extract_at_commit_measured,
     extract_at_commit_semantic, extract_at_commit_semantic_measured,
-    extract_at_commit_semantic_with, extract_at_commit_with, extract_worktree, to_json,
+    extract_at_commit_semantic_with, extract_at_commit_with, extract_with_trust, extract_worktree,
+    extract_worktree_with_trust, to_json,
 };
 pub use history::{HistoryOptions, HistorySummary, Selector, walk as walk_history};
 pub use js_ts_snapshot::{JsTsExtractConfig, extract_js_ts, extract_js_ts_worktree};
@@ -113,6 +115,7 @@ pub use runtime::{
     CacheFamily, CapturedRuntime, RuntimeFile, RuntimeManifest, RuntimeRole, guard_policy,
 };
 pub use runtime_images::{DarwinImageCatalog, LoadedImages};
+pub use rust_settings::RepositoryTrust;
 
 /// Load a snapshot from a JSON file (deserialize + validate).
 pub fn load_snapshot(path: &std::path::Path) -> anyhow::Result<schema::Snapshot> {

@@ -29,6 +29,7 @@ use crate::ruby_lex;
 use crate::ruby_lsp;
 use crate::ruby_syntax;
 use crate::rust_analyzer;
+use crate::rust_settings::{RepositoryTrust, RustWorkspace};
 use crate::rust_syntax::{self, RawCall, RawDef, RawImport};
 use crate::schema::{
     self, CallSite, CallSiteCategory, Edge, EdgeKind, FactSource, FileMeasure, FileRecord,
@@ -96,6 +97,11 @@ impl Default for ExtractOptions {
 /// validated, immutable snapshot.
 #[allow(clippy::too_many_lines)]
 pub fn extract(opts: &ExtractOptions) -> Result<Snapshot> {
+    extract_with_trust(opts, RepositoryTrust::Checked)
+}
+
+/// [`extract`], with the operator's word on the repository's Rust settings.
+pub fn extract_with_trust(opts: &ExtractOptions, trust: RepositoryTrust) -> Result<Snapshot> {
     let state = git::gather(&opts.path, opts.language).context("git state gathering failed")?;
     // Read from the captured commit rather than the mutable worktree. The
     // clean-worktree checks establish that the commit is the user's intended
@@ -105,7 +111,7 @@ pub fn extract(opts: &ExtractOptions) -> Result<Snapshot> {
     let snapshot = build_snapshot(
         &state,
         &files,
-        opts.calls_required,
+        opts.calls_required.then_some(trust),
         opts.measures,
         opts.twins,
     )?;
@@ -123,13 +129,22 @@ pub fn extract(opts: &ExtractOptions) -> Result<Snapshot> {
 /// works unchanged. The end-of-run check refuses a tree that moved
 /// underneath the extraction.
 pub fn extract_worktree(opts: &ExtractOptions) -> Result<Snapshot> {
+    extract_worktree_with_trust(opts, RepositoryTrust::Checked)
+}
+
+/// [`extract_worktree`], with the operator's word on the repository's Rust
+/// settings.
+pub fn extract_worktree_with_trust(
+    opts: &ExtractOptions,
+    trust: RepositoryTrust,
+) -> Result<Snapshot> {
     let state =
         git::gather_worktree(&opts.path, opts.language).context("git state gathering failed")?;
     let files = read_worktree_files(&state)?;
     let snapshot = build_snapshot(
         &state,
         &files,
-        opts.calls_required,
+        opts.calls_required.then_some(trust),
         opts.measures,
         opts.twins,
     )?;
@@ -184,7 +199,7 @@ pub fn extract_at_commit_with(
     let state = git::gather_at(repo_path, commitish, language)
         .with_context(|| format!("git state at {commitish}"))?;
     let files = read_snapshot_files(&state)?;
-    build_snapshot(&state, &files, false, measures, twins)
+    build_snapshot(&state, &files, None, measures, twins)
 }
 
 /// Extract a **semantic** snapshot pinned to `commitish` by materializing that
@@ -395,11 +410,13 @@ impl MeasureSink {
 
 /// Build, validate, and return a snapshot from a git state and pre-read file
 /// contents. Shared by the working-tree and commit-pinned extraction paths.
+/// `calls` asks for semantic call resolution and says how far to trust the
+/// repository's Rust settings.
 #[allow(clippy::too_many_lines)]
 pub fn build_snapshot(
     state: &GitState,
     files_with_bytes: &[(String, Vec<u8>)],
-    calls_required: bool,
+    calls: Option<RepositoryTrust>,
     measures: bool,
     twins: bool,
 ) -> Result<Snapshot> {
@@ -425,24 +442,27 @@ pub fn build_snapshot(
     // Rust, ruby-lsp for Ruby. A language without a language-aware
     // resolver never guesses. Detection happens up front and fails closed;
     // codemap never silently falls back to name-only call edges.
+    let calls_required = calls.is_some();
     let workspace_root = Path::new(&state.repo_root);
+    let rust_workspace = calls
+        .filter(|_| state.language == Language::Rust)
+        .map(|trust| RustWorkspace::open(workspace_root, trust))
+        .transpose()?;
     let rust_semantic: Option<(String, rust_analyzer::RustcIdentity, String)> =
-        if calls_required && state.language == Language::Rust {
-            match rust_analyzer::detect_at(workspace_root) {
+        if let Some(workspace) = &rust_workspace {
+            match rust_analyzer::detect_at(workspace) {
                 rust_analyzer::Availability::Present(v) => Some(v),
-                rust_analyzer::Availability::Absent => {
+                rust_analyzer::Availability::Absent(reason) => {
                     bail!(
-                        "rust-analyzer is not available for the repository's toolchain, \
-                         and call edges are never guessed from names. Install it \
-                         (`rustup component add rust-analyzer` in the repository), or \
-                         extract without `--calls=required` where a syntax-only \
-                         snapshot is enough."
+                        "rust-analyzer is not available for the repository's toolchain: \
+                         {reason}. Call edges are never guessed from names. Extract \
+                         without `--calls=required` where a syntax-only snapshot is enough."
                     );
                 }
             }
             .map(|ra| {
-                let rustc = rust_analyzer::companion_rustc(workspace_root)?;
-                let cargo = rust_analyzer::companion_cargo(workspace_root)?;
+                let rustc = rust_analyzer::companion_rustc(workspace)?;
+                let cargo = rust_analyzer::companion_cargo(workspace)?;
                 Ok::<_, anyhow::Error>((ra, rustc, cargo))
             })
             .transpose()?
@@ -1058,6 +1078,9 @@ pub fn build_snapshot(
             Language::Python => bail!("Python calls require an explicit captured native profile"),
             Language::Rust => resolve_calls_semantic(
                 state,
+                rust_workspace
+                    .as_ref()
+                    .context("Rust workspace lost before call resolution")?,
                 &identity,
                 &nodes,
                 &callable_targets,
@@ -1567,6 +1590,7 @@ fn calls_provenance(
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn resolve_calls_semantic(
     state: &GitState,
+    workspace: &RustWorkspace,
     identity: &SnapshotIdentity,
     nodes: &[Node],
     target_index: &BTreeMap<String, BTreeMap<usize, String>>,
@@ -1577,9 +1601,7 @@ fn resolve_calls_semantic(
     edges: &mut Vec<Edge>,
     call_sites: &mut Vec<CallSite>,
 ) -> Result<()> {
-    let workspace_root = Path::new(&state.repo_root)
-        .canonicalize()
-        .unwrap_or_else(|_| Path::new(&state.repo_root).to_path_buf());
+    let workspace_root = workspace.root();
 
     // In-repository file set (repo-relative) for classification.
     let rel_paths: std::collections::HashSet<String> = state.source_files.iter().cloned().collect();
@@ -1609,7 +1631,7 @@ fn resolve_calls_semantic(
     // whether a concurrent client is worth building or whether the lever is
     // pipelining indexing across commits. Report it rather than guess.
     let indexing_started = Instant::now();
-    let client = rust_analyzer::Client::spawn(&workspace_root, target_triple)
+    let client = rust_analyzer::Client::spawn(workspace, target_triple)
         .context("failed to start rust-analyzer")?;
 
     // Open every tracked file so rust-analyzer indexes the pinned sources.
@@ -1627,7 +1649,7 @@ fn resolve_calls_semantic(
         .context("semantic extraction requires a complete rust-analyzer crate graph")?;
     let indexing = indexing_started.elapsed();
     let resolving_started = Instant::now();
-    let dependency_roots = rust_analyzer::external_crate_roots(&workspace_root)
+    let dependency_roots = rust_analyzer::external_crate_roots(workspace)
         .context("Cargo dependency inventory failed")?;
     let mut emitted_edge_ids: std::collections::HashSet<String> =
         edges.iter().map(|edge| edge.id.clone()).collect();
@@ -1674,7 +1696,7 @@ fn resolve_calls_semantic(
                 let in_repo: Vec<_> = locs
                     .iter()
                     .filter_map(|loc| {
-                        rel_path_of_uri(&loc.uri, &workspace_root)
+                        rel_path_of_uri(&loc.uri, workspace_root)
                             .filter(|rp| rel_paths.contains(rp))
                             .map(|rp| (rp, loc))
                     })
@@ -1736,7 +1758,7 @@ fn resolve_calls_semantic(
 
     resolve_rust_implementations(
         &client,
-        &workspace_root,
+        workspace_root,
         identity,
         type_targets,
         implementations,

@@ -48,8 +48,9 @@ fn no_forbidden_runtime_dependencies() {
 
     // Extract the [dependencies] and [dev-dependencies] sections and check
     // each dependency line. The explicit runtime set includes filesystem
-    // capture (`tempfile`), Unix open flags (`libc`), and the offline byte
-    // codec (`base64`) for owned Python parser requests.
+    // capture (`tempfile`), Unix open flags (`libc`), the offline byte
+    // codec (`base64`) for owned Python parser requests, and the offline
+    // parser (`toml`) that reads a repository's Rust settings.
     let in_deps = section_lines(&manifest, "dependencies");
     let in_dev = section_lines(&manifest, "dev-dependencies");
 
@@ -73,6 +74,7 @@ fn no_forbidden_runtime_dependencies() {
         "tempfile",
         "libc",
         "base64",
+        "toml",
     ]
     .into_iter()
     .collect();

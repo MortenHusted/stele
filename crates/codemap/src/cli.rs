@@ -11,7 +11,9 @@ use std::process::ExitCode;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 
-use crate::{ExtractOptions, extract, extract_worktree, to_json};
+use crate::{
+    ExtractOptions, RepositoryTrust, extract_with_trust, extract_worktree_with_trust, to_json,
+};
 
 macro_rules! outputln {
     ($($arg:tt)*) => {
@@ -61,6 +63,10 @@ pub enum Command {
         /// Require the selected language's semantic call resolver.
         #[arg(long, default_value = "off")]
         calls: CallsMode,
+        /// Start Rust tools even when the repository's own settings can make
+        /// them run a program it chooses. Only for a repository you trust.
+        #[arg(long)]
+        trust_repository: bool,
         /// Source language of the snapshot (one language per extraction).
         #[arg(long, value_enum, default_value = "rust")]
         language: LanguageArg,
@@ -532,6 +538,7 @@ fn run(cli: Cli) -> Result<()> {
             path,
             dirty,
             calls,
+            trust_repository,
             language,
             cpp_profile,
             js_ts_project,
@@ -554,6 +561,16 @@ fn run(cli: Cli) -> Result<()> {
                 language: language.into(),
                 measures,
                 twins,
+            };
+            anyhow::ensure!(
+                !trust_repository
+                    || (opts.language == crate::schema::Language::Rust && opts.calls_required),
+                "--trust-repository requires --language rust --calls required"
+            );
+            let trust = if trust_repository {
+                RepositoryTrust::Trusted
+            } else {
+                RepositoryTrust::Checked
             };
             let snapshot = if let Some(profile) = cpp_profile {
                 anyhow::ensure!(
@@ -590,9 +607,9 @@ fn run(cli: Cli) -> Result<()> {
             } else if opts.language == crate::schema::Language::Python || python_parser.is_some() {
                 extract_python_cli(&opts, dirty, python_parser.as_deref())?
             } else if dirty {
-                extract_worktree(&opts)?
+                extract_worktree_with_trust(&opts, trust)?
             } else {
-                extract(&opts)?
+                extract_with_trust(&opts, trust)?
             };
             let json = to_json(&snapshot)?;
             match out {

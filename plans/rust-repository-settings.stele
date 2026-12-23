@@ -1,0 +1,48 @@
+// Rust repository settings: extraction does not run a program that the
+// repository it reads chooses.
+// `stele plan check plans/rust-repository-settings.stele` checks it.
+plan rust_repository_settings {
+  use "../intent/catalog.stele" as intent
+
+  definition program_settings_are_refused {
+    refines: intent.fails_closed
+    realized_by: [
+      "crates/codemap/src/rust_settings.rs",
+      "rust:crates/codemap/src/extract.rs#build_snapshot",
+    ]
+    text: "Extraction with verified Rust calls refuses, before any Rust tool starts, a repository whose Cargo, rustup or rust-analyzer settings it does not know to be free of a program or library the repository chooses. The refusal names the file and the setting."
+    examples: [
+      "A repository sets env.LD_PRELOAD in .cargo/config.toml. Extraction with --calls=required exits 1, names both, and nothing from the repository ran.",
+      "A repository sets build.rustc-wrapper. Extraction succeeds with resolved calls and the wrapper does not run.",
+      "The same extraction with --trust-repository starts the Rust tools.",
+    ]
+  }
+
+  decision refuse_before_the_first_tool {
+    governs: [program_settings_are_refused]
+    text: "Read the settings of every directory a Rust tool starts in, accept only what is known to be inert, and refuse the rest before rust-analyzer --version, which rustup already resolves through the repository's toolchain file. Where a directory holds both names of one file, check both."
+    rejected: "Overriding settings through the environment alone: it closes build.rustc and the wrappers, but Cargo has no override for its [env] table and rustup none that keeps a repository's toolchain channel. Emptying the rustflags: it drops the repository's --cfg flags and loses call edges. A list of dangerous names: loaders, rustup and rustc accept more names than a list can hold. Checking only the file that Cargo or rustup prefers today: the check would then depend on the precedence rule of the installed version. A sandbox for the Rust tools: stronger, but a separate design per operating system."
+  }
+  decision trust_is_given_per_extraction {
+    governs: [program_settings_are_refused]
+    text: "--trust-repository is a flag of stele code extract alone. Every other command refuses. Those that take a snapshot can read the one that extraction wrote; stele code diff and stele code history take none, so with --calls=required they stay unavailable for such a repository."
+    rejected: "An environment variable: it outlives the repository it was meant for. The flag on every command that can extract: more places to hand out trust for the same snapshot."
+  }
+
+  change refuse_program_settings {
+    follows: [refuse_before_the_first_tool, trust_is_given_per_extraction]
+    serves: [program_settings_are_refused]
+    touches: [
+      "rust:crates/codemap/src/extract.rs#build_snapshot",
+      "rust:crates/codemap/src/rust_analyzer.rs#detect_at",
+      "crates/codemap/src/readiness.rs",
+      "crates/codemap/src/cli.rs",
+      "crates/codemap/tests/rust_no_exec.rs",
+      "crates/codemap/tests/dependency_audit.rs",
+      "README.md",
+      "plugins/stele/skills/stele/references/code.md",
+    ]
+    creates: ["crates/codemap/src/rust_settings.rs"]
+    text: "Check the settings when a Rust workspace is opened, let only an opened workspace start a Rust tool, report a refusal in stele readiness, and name the compiler in the environment of every Rust tool so that build.rustc and the wrappers are never used."
+  }
+}
