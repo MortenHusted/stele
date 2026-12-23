@@ -85,6 +85,7 @@ fn one_step_matches_the_manual_sequence_byte_for_byte() {
             assert_eq!(actual.status.code(), expected.status.code(), "{checker}");
             assert_eq!(actual.stdout, expected.stdout, "{checker} json={json}");
             let said = String::from_utf8(actual.stderr).expect("UTF-8 output");
+            assert!(!said.is_empty(), "{checker} json={json}");
             assert!(notes.starts_with(&said), "{notes}\n{said}");
         }
     }
