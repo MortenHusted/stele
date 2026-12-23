@@ -2,7 +2,12 @@
 use std::collections::BTreeMap;
 
 use codemap_graph::schema::*;
-use codemap_graph::validate;
+
+/// Validate the facts under an ID that matches them, so a refusal is
+/// about the facts.
+fn validate(snapshot: &Snapshot) -> anyhow::Result<()> {
+    codemap_graph::validate(&snapshot.clone().sealed())
+}
 
 fn snapshot() -> Snapshot {
     let raw = b"def outer():\n    return 1\n";
@@ -157,7 +162,6 @@ fn corrupt_python_profiles_metadata_and_parentage_fail_closed() {
             8 => invalid.nodes[0].python = invalid.nodes[1].python.clone(),
             _ => unreachable!(),
         }
-        invalid.identity.snapshot_id = invalid.identity.compute_snapshot_id();
         assert!(validate(&invalid).is_err(), "corruption {corruption}");
     }
 }
@@ -194,7 +198,6 @@ fn native_calls_require_exact_resolved_census_even_with_consistent_counts() {
         evidence_sha256: sha256_hex(b"evidence"),
         policy: PYTHON_NATIVE_POLICY.into(),
     });
-    original.identity.snapshot_id = original.identity.compute_snapshot_id();
     let function = &original.nodes[1];
     let mut provenance = function.provenance.clone();
     provenance.fact_source = FactSource::Mypyc;
@@ -268,7 +271,6 @@ fn absent_python_fields_preserve_existing_identity_serialization() {
     let mut other = snapshot();
     other.identity.language = Language::Rust;
     other.identity.tools = ToolVersions::syntax();
-    other.identity.snapshot_id = other.identity.compute_snapshot_id();
     assert!(
         validate(&other)
             .unwrap_err()

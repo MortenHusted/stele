@@ -188,6 +188,7 @@ fn project_snapshot(
         snapshot.report.parse_errors,
         observations,
     );
+    let snapshot = snapshot.sealed();
     crate::validate::validate(&snapshot)?;
     Ok(snapshot)
 }

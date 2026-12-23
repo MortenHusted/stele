@@ -10,7 +10,7 @@ use codemap::schema::{
     Language, NodeKind, Snapshot, TWIN_MIN_CONTAINMENT_PERCENT, TWIN_MIN_TOKENS,
     TWIN_SHINGLE_TOKENS, TwinPair, node_id, twins_policy,
 };
-use codemap::{ExtractOptions, extract, to_json, validate};
+use codemap::{ExtractOptions, extract, to_json};
 use serde::Deserialize;
 
 mod common;
@@ -80,6 +80,12 @@ const fn callable_kind(language: Language) -> NodeKind {
 
 fn id_of(language: Language, side: &[String; 2]) -> String {
     node_id(language, callable_kind(language), &side[0], &[], &side[1])
+}
+
+/// Validate the facts under an ID that matches them, so a refusal is
+/// about the facts.
+fn validate(snapshot: &Snapshot) -> anyhow::Result<()> {
+    codemap::validate(&snapshot.clone().sealed())
 }
 
 fn twin_snapshot(language: Language) -> Snapshot {
@@ -297,11 +303,9 @@ fn the_validator_refuses_inconsistent_twins() {
     for (name, mutate) in mutants {
         let mut bad = good.clone();
         mutate(&mut bad);
-        bad.identity.snapshot_id = bad.identity.compute_snapshot_id();
         assert!(validate(&bad).is_err(), "validator must refuse: {name}");
     }
     let mut policy_only = good;
     policy_only.twin_pairs.clear();
-    policy_only.identity.snapshot_id = policy_only.identity.compute_snapshot_id();
     validate(&policy_only).expect("a twin policy over a repository with no twins is a true zero");
 }

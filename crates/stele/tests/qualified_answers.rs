@@ -9,12 +9,22 @@ const REFUSAL: &str = "calls are unavailable in a structural snapshot (whole-sna
 const SEMANTIC: &str =
     "calls: semantic snapshot (whole-snapshot call sites: Candidate 1, Resolved 1)";
 
+/// Run a query over the facts in `snapshot`, under the ID that matches them:
+/// some tests edit the file by hand.
 fn code(args: &[&str], snapshot: &Path) -> Output {
+    let facts: codemap_graph::Snapshot =
+        serde_json::from_slice(&std::fs::read(snapshot).expect("read snapshot")).expect("snapshot");
+    let sealed = tempfile::NamedTempFile::new().expect("create file");
+    std::fs::write(
+        sealed.path(),
+        codemap::to_json(&facts.sealed()).expect("serialize"),
+    )
+    .expect("write snapshot");
     Command::new(env!("CARGO_BIN_EXE_stele"))
         .arg("code")
         .args(args)
         .arg("--file")
-        .arg(snapshot)
+        .arg(sealed.path())
         .output()
         .expect("run stele")
 }

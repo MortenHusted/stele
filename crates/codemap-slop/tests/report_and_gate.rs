@@ -178,6 +178,7 @@ fn a_syntax_snapshot_prints_coupling_as_unavailable_never_zero() {
         .report
         .call_sites_by_category
         .insert("Observed".into(), 1);
+    snapshot = snapshot.sealed();
     let m = measured(&snapshot).expect("admitted");
     let report = snapshot_report(&m, 10);
     assert_eq!(report.verified_calls, None);

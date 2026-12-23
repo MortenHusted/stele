@@ -8,7 +8,7 @@
 //!
 //! ## Snapshot contract v2
 //!
-//! A snapshot is identified as `codemap.snapshot.v9`. It is byte-stable
+//! A snapshot is identified as `codemap.snapshot.v10`. It is byte-stable
 //! for the same clean commit, extractor version, grammar version, and
 //! options. Determinism is enforced by:
 //!
@@ -16,7 +16,7 @@
 //! - serializing via [`canonical_json`], which orders struct fields by
 //!   declaration and rejects maps (only `BTreeMap`/sorted `Vec` are used);
 //! - deriving [`SnapshotIdentity::snapshot_id`] as a SHA-256 of the
-//!   canonical identity block, never wall-clock time or randomness.
+//!   whole canonical snapshot, never wall-clock time or randomness.
 //!
 //! `repository` and `commit` are snapshot *identity* fields, not codemap
 //! fact nodes. A consumer that needs repository or commit nodes builds them
@@ -32,7 +32,7 @@ pub use crate::php::{
 use serde::{Deserialize, Serialize};
 
 /// Schema version tag stamped onto every snapshot.
-pub const SCHEMA_VERSION: &str = "codemap.snapshot.v9";
+pub const SCHEMA_VERSION: &str = "codemap.snapshot.v10";
 
 /// The counting policy behind Rust measures.
 ///
@@ -767,8 +767,9 @@ pub struct SnapshotIdentity {
     /// Content identities for the guarded, explicitly selected JS/TS project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub js_ts_semantic: Option<JsTsSemanticInputs>,
-    /// SHA-256 of the canonical serialization of every field above
-    /// *except* `snapshot_id` itself. Deterministic across processes.
+    /// SHA-256 of the canonical serialization of the whole snapshot with
+    /// this field empty, set by [`Snapshot::sealed`]. Deterministic across
+    /// processes.
     pub snapshot_id: String,
 }
 
@@ -1483,6 +1484,16 @@ struct TransportedFactSet<'a> {
 }
 
 impl Snapshot {
+    /// The same snapshot with `snapshot_id` set from its contents. Call it
+    /// after the last fact and identity field is in place.
+    #[must_use]
+    pub fn sealed(mut self) -> Self {
+        self.identity.snapshot_id.clear();
+        let canonical = canonical_json(&self).expect("snapshot serializes");
+        self.identity.snapshot_id = sha256_hex(canonical.as_bytes());
+        self
+    }
+
     /// Digest the complete fact set carried by transport adapters.
     ///
     /// Call-site observations and the derived report are intentionally omitted:
@@ -1632,16 +1643,8 @@ impl SnapshotIdentity {
         }
     }
 
-    /// Compute `snapshot_id` as SHA-256 of the canonical serialization of
-    /// the identity block *without* the `snapshot_id` field.
-    pub fn compute_snapshot_id(&self) -> String {
-        let mut block = self.clone();
-        block.snapshot_id = String::new();
-        let canon = canonical_json(&block).expect("identity serializes");
-        sha256_hex(canon.as_bytes())
-    }
-
-    /// Build a complete identity, filling in `snapshot_id`.
+    /// Build an identity. Its `snapshot_id` stays empty until
+    /// [`Snapshot::sealed`] sets it over the finished snapshot.
     pub fn build(
         language: Language,
         repository: RepoIdentity,
@@ -1650,7 +1653,7 @@ impl SnapshotIdentity {
         tools: ToolVersions,
         dirty: bool,
     ) -> Self {
-        let mut id = Self {
+        Self {
             python: None,
             schema_version: SCHEMA_VERSION.to_string(),
             language,
@@ -1666,48 +1669,39 @@ impl SnapshotIdentity {
             cpp_semantic: None,
             js_ts_semantic: None,
             snapshot_id: String::new(),
-        };
-        id.snapshot_id = id.compute_snapshot_id();
-        id
+        }
     }
 
     /// Attach compiler input identity; validation enforces language and policy.
     #[must_use]
     pub fn with_cpp_semantic(mut self, inputs: CppSemanticInputs) -> Self {
         self.cpp_semantic = Some(inputs);
-        self.snapshot_id = self.compute_snapshot_id();
         self
     }
 
     #[must_use]
     pub fn with_js_ts_semantic(mut self, inputs: JsTsSemanticInputs) -> Self {
         self.js_ts_semantic = Some(inputs);
-        self.snapshot_id = self.compute_snapshot_id();
         self
     }
 
     #[must_use]
     pub fn with_python(mut self, inputs: PythonInputs) -> Self {
         self.python = Some(inputs);
-        self.snapshot_id = self.compute_snapshot_id();
         self
     }
 
-    /// The same identity carrying a twin policy, `snapshot_id` recomputed
-    /// so the id changes exactly when twin pairs are present.
+    /// The same identity carrying a twin policy.
     #[must_use]
     pub fn with_twins_policy(mut self, policy: &str) -> Self {
         self.twins_policy = Some(policy.to_string());
-        self.snapshot_id = self.compute_snapshot_id();
         self
     }
 
-    /// The same identity carrying a measures policy, `snapshot_id`
-    /// recomputed so the id changes exactly when measures are present.
+    /// The same identity carrying a measures policy.
     #[must_use]
     pub fn with_measures_policy(mut self, policy: &str) -> Self {
         self.measures_policy = Some(policy.to_string());
-        self.snapshot_id = self.compute_snapshot_id();
         self
     }
 }
@@ -1816,7 +1810,7 @@ mod tests {
         assert!(!canonical_json(&plain).unwrap().contains("js_ts_semantic"));
         let semantic = plain.clone().with_js_ts_semantic(inputs.clone());
         assert!(semantic.is_semantic());
-        assert_ne!(plain.snapshot_id, semantic.snapshot_id);
+        assert_ne!(sealed_id(plain.clone()), sealed_id(semantic.clone()));
         let value = serde_json::to_value(inputs).unwrap();
         for field in [
             "inputs_sha256",
@@ -1860,8 +1854,8 @@ mod tests {
             changed[field] = serde_json::json!(format!("{}x", changed[field].as_str().unwrap()));
             let changed: JsTsSemanticInputs = serde_json::from_value(changed).unwrap();
             assert_ne!(
-                semantic.snapshot_id,
-                plain.clone().with_js_ts_semantic(changed).snapshot_id,
+                sealed_id(semantic.clone()),
+                sealed_id(plain.clone().with_js_ts_semantic(changed)),
                 "{field}"
             );
         }
@@ -1938,8 +1932,7 @@ mod tests {
             ToolVersions::syntax(),
             false,
         );
-        assert_eq!(a.snapshot_id, b.snapshot_id);
-        assert_ne!(a.snapshot_id, "");
+        assert_eq!(sealed_id(a), sealed_id(b));
     }
 
     #[test]
@@ -1966,7 +1959,7 @@ mod tests {
 
     #[test]
     fn v7_requires_file_lengths_and_language_but_keeps_optional_semantic_tool_fields() {
-        assert_eq!(SCHEMA_VERSION, "codemap.snapshot.v9");
+        assert_eq!(SCHEMA_VERSION, "codemap.snapshot.v10");
 
         let file = serde_json::from_value::<FileRecord>(serde_json::json!({
             "rel_path": "a.rs",
@@ -2050,7 +2043,26 @@ mod tests {
             semantic,
             false,
         );
-        assert_ne!(a.snapshot_id, b.snapshot_id);
+        assert_ne!(sealed_id(a), sealed_id(b));
+    }
+
+    fn sealed_id(identity: SnapshotIdentity) -> String {
+        Snapshot {
+            php: None,
+            identity,
+            files: vec![],
+            nodes: vec![],
+            edges: vec![],
+            call_sites: vec![],
+            measures: vec![],
+            file_measures: vec![],
+            clone_groups: vec![],
+            twin_pairs: vec![],
+            report: Report::default(),
+        }
+        .sealed()
+        .identity
+        .snapshot_id
     }
 
     fn semantic_tools(overrides: &[(&str, serde_json::Value)]) -> ToolVersions {
@@ -2077,7 +2089,7 @@ mod tests {
     }
 
     fn semantic_snapshot_id(tools: ToolVersions) -> String {
-        SnapshotIdentity::build(
+        sealed_id(SnapshotIdentity::build(
             Language::Rust,
             RepoIdentity {
                 id: "r".into(),
@@ -2088,8 +2100,7 @@ mod tests {
             "t".into(),
             tools,
             false,
-        )
-        .snapshot_id
+        ))
     }
 
     #[test]

@@ -7,9 +7,9 @@
     "blade": []
   },
   "identity": {
-    "schema_version": "codemap.snapshot.v9",
+    "schema_version": "codemap.snapshot.v10",
     "language": "php",
-    "extractor_version": "0.6.1",
+    "extractor_version": "0.9.1",
     "repository": {
       "id": "https://example.test/synthetic-topology.git",
       "is_canonical": false
@@ -18,14 +18,14 @@
     "tree_sha": "synthetic-tree",
     "tools": {
       "tree_sitter": "0.25",
-      "tree_sitter_php": "0.24.2",
+      "tree_sitter_php": "0.25.2",
       "blade_parser": "tree-sitter-blade b5291d1ba207a8ebb8383b2ecb8a8a6535210a50",
       "phpactor": "phpactor synthetic",
       "php": "php synthetic",
       "php_tool_bundle_sha256": "synthetic-bundle"
     },
     "dirty": false,
-    "snapshot_id": "cc9e9b1566b7edbef09ab994b1a7bbeca56029ce08529512cc057b7d2b76bc30"
+    "snapshot_id": "09725a6868df116fd302d0f67123b0edb4f5d995d811c28970d3db111bcf053a"
   },
   "files": [
     {
@@ -55,7 +55,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -80,7 +80,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -105,7 +105,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -130,7 +130,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -155,7 +155,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -180,7 +180,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -203,7 +203,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -226,7 +226,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -249,7 +249,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -272,7 +272,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "Phpactor",
         "confidence": 255
       }

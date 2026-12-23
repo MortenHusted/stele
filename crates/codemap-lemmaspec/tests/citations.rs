@@ -125,6 +125,7 @@ fn location_validity_never_certifies_claims_including_comments_and_wrong_thresho
     snapshot.call_sites.clear();
     snapshot.files.retain(|file| file.rel_path == "src/core.rs");
     snapshot.report = common::report_for(&snapshot);
+    snapshot = snapshot.sealed();
     let cards = [
         card("RULE-001", "src/core.rs:2", "The cap is 20."),
         card("RULE-002", "src/core.rs:3", "A blank proves the cap."),

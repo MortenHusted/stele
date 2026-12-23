@@ -1,0 +1,50 @@
+// Snapshot identity: two snapshots share an ID only when they hold the
+// same facts.
+// `stele plan check plans/snapshot-identity.stele` checks it.
+plan snapshot_identity {
+  use "../intent/catalog.stele" as intent
+
+  definition snapshot_id_covers_the_facts {
+    refines: intent.answers_from_facts
+    realized_by: [
+      "rust:crates/codemap-graph/src/schema.rs#Snapshot::sealed",
+      "rust:crates/codemap-graph/src/validate.rs#validate",
+    ]
+    text: "A snapshot ID covers everything in the snapshot, so two snapshots have the same ID only when they hold the same facts, and a snapshot changed after extraction is refused."
+    examples: [
+      "Two builds with the same version number record different calls for the same commit. Their snapshots have different IDs.",
+      "Extracting the same clean commit twice with one build gives the same ID.",
+      "The name of a call is changed in a written snapshot. stele code validate exits 1 and says that the snapshot ID does not match.",
+      "A codemap.snapshot.v9 file is refused with a message that names both schema versions and says to extract it again.",
+    ]
+  }
+
+  decision hash_the_whole_snapshot {
+    governs: [snapshot_id_covers_the_facts]
+    text: "The ID is the SHA-256 of the snapshot's canonical JSON with the ID left empty. It is set once, after the last fact and identity field, and the validator computes it again."
+    rejected: "A development version on main: it separates main from a release but not two commits on main, and someone must remember it after each release. A hash of the extractor's source in the build: every edit changes the ID of unchanged facts, and an edited snapshot still validates. A separate digest of the facts beside the ID: a second value that says the same."
+  }
+  decision a_new_schema_version {
+    governs: [snapshot_id_covers_the_facts]
+    text: "The snapshot schema becomes codemap.snapshot.v10, and v9 files must be extracted again, as with earlier schema versions. The ID rule is part of the schema, so a reader never judges a file by the wrong rule."
+    rejected: "Reading both versions: the validator would keep the rule that lets two different snapshots share an ID."
+  }
+
+  change cover_the_facts {
+    follows: [hash_the_whole_snapshot, a_new_schema_version]
+    serves: [snapshot_id_covers_the_facts]
+    touches: [
+      "crates/codemap-graph/src/schema.rs",
+      "rust:crates/codemap-graph/src/validate.rs#validate",
+      "crates/codemap/src/extract.rs",
+      "crates/codemap/src/python_syntax.rs",
+      "crates/codemap/src/cpp_snapshot.rs",
+      "crates/codemap/src/js_ts_snapshot.rs",
+      "crates/codemap/tests/determinism.rs",
+      "crates/codemap/tests/validation_negative.rs",
+      "crates/codemap-topology/examples/synthetic-fixtures.rs",
+      "README.md",
+    ]
+    text: "Compute the ID from the whole snapshot where each language finishes it, check it in the validator, move the schema to v10, and regenerate the synthetic fixtures."
+  }
+}

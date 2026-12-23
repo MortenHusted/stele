@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use codemap::schema::{
     Language, Measure, NodeKind, Snapshot, form_measures_available, measures_policy,
 };
-use codemap::{ExtractOptions, extract, to_json, validate};
+use codemap::{ExtractOptions, extract, to_json};
 use serde::Deserialize;
 
 mod common;
@@ -75,6 +75,12 @@ fn options_for(repo: &std::path::Path, language: Language, measures: bool) -> Ex
 
 fn options(repo: &std::path::Path, measures: bool) -> ExtractOptions {
     options_for(repo, Language::Rust, measures)
+}
+
+/// Validate the facts under an ID that matches them, so a refusal is
+/// about the facts.
+fn validate(snapshot: &Snapshot) -> anyhow::Result<()> {
+    codemap::validate(&snapshot.clone().sealed())
 }
 
 fn measured_snapshot_for(language: Language) -> Snapshot {
@@ -242,10 +248,10 @@ fn the_flag_leaves_the_default_output_untouched_and_changes_the_id_when_on() {
     );
     let mut without_policy = measured.identity.clone();
     without_policy.measures_policy = None;
-    without_policy.snapshot_id = without_policy.compute_snapshot_id();
+    without_policy.snapshot_id = plain.identity.snapshot_id.clone();
     assert_eq!(
         without_policy, plain.identity,
-        "the policy field is the only identity difference"
+        "the policy field is the only other identity difference"
     );
     assert_eq!(plain.files, measured.files);
     assert_eq!(plain.nodes, measured.nodes);
@@ -269,13 +275,11 @@ fn the_validator_refuses_measures_that_do_not_hold_together() {
 
     let mut no_policy = good.clone();
     no_policy.identity.measures_policy = None;
-    no_policy.identity.snapshot_id = no_policy.identity.compute_snapshot_id();
     let err = validate(&no_policy).expect_err("measures without a policy");
     assert!(format!("{err:#}").contains("measures_policy"), "{err:#}");
 
     let mut wrong_policy = good.clone();
     wrong_policy.identity.measures_policy = Some("cc-sloc/rust/0".into());
-    wrong_policy.identity.snapshot_id = wrong_policy.identity.compute_snapshot_id();
     let err = validate(&wrong_policy).expect_err("an unknown policy version");
     assert!(format!("{err:#}").contains("cc-sloc/rust/0"), "{err:#}");
 
@@ -400,7 +404,7 @@ fn ruby_measures_preserve_default_facts_and_repeat_across_checkouts() {
     measured.measures.clear();
     measured.file_measures.clear();
     measured.identity.measures_policy = None;
-    measured.identity.snapshot_id = measured.identity.compute_snapshot_id();
+    measured = measured.sealed();
     assert_eq!(to_json(&plain).unwrap(), to_json(&measured).unwrap());
     assert!(
         serde_json::to_value(&plain)

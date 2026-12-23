@@ -1246,7 +1246,8 @@ pub fn build_snapshot(
         clone_groups,
         twin_pairs,
         report,
-    };
+    }
+    .sealed();
 
     crate::validate::validate(&snapshot).context("snapshot validation failed")?;
     Ok(snapshot)

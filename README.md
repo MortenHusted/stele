@@ -47,9 +47,12 @@ call regime has its own prepared-environment and admission boundary. See the
 [Python](toolchain/python/README.md) toolchain guides for configuration and
 unsupported shapes.
 
-- versioned snapshot (`codemap.snapshot.v9`; regenerate older snapshots for this reader) with a declared source
-  `language`, deterministic identity, SHA-256 `snapshot_id`, and canonical
-  byte-stable serialization in both syntax and semantic modes; the validator
+- versioned snapshot (`codemap.snapshot.v10`; regenerate older snapshots for this reader) with a declared source
+  `language`, deterministic identity, and canonical byte-stable serialization
+  in both syntax and semantic modes. `snapshot_id` is the SHA-256 of that
+  serialization with `snapshot_id` empty, so two snapshots share an ID only
+  when they hold the same facts. It detects a changed file, but it is not a
+  signature: whoever changes the file can compute a new ID. The validator
   enforces that every fact lives in the declared language's ID namespace;
 - Git provenance: clean-worktree enforcement, commit/tree identity, tracked
   source inventory parameterized per language;

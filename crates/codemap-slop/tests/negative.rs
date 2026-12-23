@@ -33,7 +33,7 @@ fn a_policy_this_crate_does_not_read_is_refused() {
 fn a_policy_from_another_language_is_refused_by_name() {
     let mut snapshot = base_snapshot();
     snapshot.identity.language = Language::Ruby;
-    snapshot.identity.snapshot_id = snapshot.identity.compute_snapshot_id();
+    snapshot = snapshot.sealed();
     let error = measured(&snapshot).expect_err("refused");
     assert!(
         error.to_string().starts_with("unsupported policy:"),
@@ -68,6 +68,7 @@ fn two_policies_are_never_compared() {
 fn a_snapshot_that_fails_validation_is_refused() {
     let mut snapshot = base_snapshot();
     snapshot.measures.pop();
+    snapshot = snapshot.sealed();
     let error = measured(&snapshot).expect_err("refused");
     assert!(
         format!("{error:#}").contains("failed validation"),

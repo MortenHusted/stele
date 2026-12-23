@@ -55,7 +55,9 @@ fn altered(change: impl FnOnce(&mut serde_json::Value)) -> tempfile::NamedTempFi
     let mut value = serde_json::from_str(&text).expect("JSON snapshot");
     change(&mut value);
     let file = tempfile::NamedTempFile::new().expect("create file");
-    std::fs::write(file.path(), value.to_string()).expect("write snapshot");
+    let changed: codemap_graph::Snapshot = serde_json::from_value(value).expect("snapshot");
+    let text = serde_json::to_string(&changed.sealed()).expect("serialize");
+    std::fs::write(file.path(), text).expect("write snapshot");
     file
 }
 

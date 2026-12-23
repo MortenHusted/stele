@@ -41,8 +41,8 @@ fn invalid_snapshot_modes_and_selectors_are_rejected() {
     syntax.edges.clear();
     syntax.call_sites.clear();
     syntax.identity.cpp_semantic = None;
-    syntax.identity.snapshot_id = syntax.identity.compute_snapshot_id();
     syntax.report = common::report_for(&syntax);
+    syntax = syntax.sealed();
     assert!(
         project(&syntax, &options)
             .unwrap_err()
@@ -51,7 +51,7 @@ fn invalid_snapshot_modes_and_selectors_are_rejected() {
     );
     let mut dirty = snapshot.clone();
     dirty.identity.dirty = true;
-    dirty.identity.snapshot_id = dirty.identity.compute_snapshot_id();
+    dirty = dirty.sealed();
     assert!(
         project(&dirty, &options)
             .unwrap_err()
@@ -85,6 +85,7 @@ fn invalid_snapshot_modes_and_selectors_are_rejected() {
     };
     noncallable.nodes.push(file_node);
     noncallable.report = common::report_for(&noncallable);
+    noncallable = noncallable.sealed();
     codemap_graph::validate(&noncallable).unwrap();
     assert!(
         project(&noncallable, &file_options)
@@ -199,6 +200,7 @@ fn guarded_cpp_fixture_projects_the_independent_oracle_calls() {
         }
     }
     snapshot.report = common::report_for(&snapshot);
+    snapshot = snapshot.sealed();
     for options in selections {
         std::fs::write(&artifact, project(&snapshot, &options).unwrap()).unwrap();
         let (code, report) = common::run_lemmaspec(&["walk", artifact.to_str().unwrap(), "--json"]);
@@ -253,6 +255,7 @@ fn js_ts_positive_paths_preserve_exact_selections_and_reject_syntax() {
         provenance,
     });
     snapshot.report = common::report_for(&snapshot);
+    snapshot = snapshot.sealed();
     let output = project(&snapshot, &options).unwrap();
     assert!(output.contains("Policy: js-ts-positive-path/v1"));
     assert!(output.contains("codemap_js_ts_positive_path"));
@@ -261,6 +264,7 @@ fn js_ts_positive_paths_preserve_exact_selections_and_reject_syntax() {
     assert_eq!(output, project(&snapshot, &options).unwrap());
     snapshot.call_sites[0].category = CallSiteCategory::Unsupported;
     snapshot.report = common::report_for(&snapshot);
+    snapshot = snapshot.sealed();
     assert!(project(&snapshot, &options).is_err());
 }
 
@@ -321,6 +325,7 @@ fn guarded_js_ts_fixture_proves_exact_pairs_and_detects_removed_edges() {
         }
     }
     snapshot.report = common::report_for(&snapshot);
+    snapshot = snapshot.sealed();
     for options in selections {
         std::fs::write(&artifact, project(&snapshot, &options).unwrap()).unwrap();
         let (code, report) = common::run_lemmaspec(&["walk", artifact.to_str().unwrap(), "--json"]);

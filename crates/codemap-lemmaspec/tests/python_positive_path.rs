@@ -69,7 +69,7 @@ fn python_paths_refuse_syntax_dirty_stale_and_contradictory_inputs() {
     }
     let mut dirty = snapshot.clone();
     dirty.identity.dirty = true;
-    dirty.identity.snapshot_id = dirty.identity.compute_snapshot_id();
+    dirty = dirty.sealed();
     assert!(
         project(&dirty, &options)
             .unwrap_err()
@@ -87,12 +87,12 @@ fn python_paths_refuse_syntax_dirty_stale_and_contradictory_inputs() {
     let mut syntax = snapshot.clone();
     syntax.identity.python.as_mut().unwrap().native = None;
     syntax.identity.tools.mypyc = None;
-    syntax.identity.snapshot_id = syntax.identity.compute_snapshot_id();
     syntax.edges.retain(|edge| edge.kind != EdgeKind::Calls);
     for site in &mut syntax.call_sites {
         site.category = CallSiteCategory::Observed;
     }
     syntax.report = common::report_for(&syntax);
+    syntax = syntax.sealed();
     codemap_graph::validate(&syntax).unwrap();
     assert!(
         project(&syntax, &options)
@@ -103,6 +103,7 @@ fn python_paths_refuse_syntax_dirty_stale_and_contradictory_inputs() {
     let mut invalid = snapshot;
     invalid.call_sites[0].category = CallSiteCategory::Unsupported;
     invalid.report = common::report_for(&invalid);
+    invalid = invalid.sealed();
     assert!(project(&invalid, &options).is_err());
 }
 
@@ -125,6 +126,7 @@ fn owned_python_snapshot_proves_path_and_removed_calls_lose_proof() {
         }
     }
     snapshot.report = common::report_for(&snapshot);
+    snapshot = snapshot.sealed();
     std::fs::write(&artifact, project(&snapshot, &options).unwrap()).unwrap();
     let (code, report) = common::run_lemmaspec(&["walk", artifact.to_str().unwrap(), "--json"]);
     assert_eq!(

@@ -46,7 +46,7 @@ fn syntax_extraction_names_overloads_and_emits_no_call_edges() {
     );
     let mut unstamped = snapshot.clone();
     unstamped.identity.structure_policy = None;
-    unstamped.identity.snapshot_id = unstamped.identity.compute_snapshot_id();
+    unstamped = unstamped.sealed();
     let error = codemap::validate(&unstamped).expect_err("the policy is required");
     assert!(
         format!("{error:#}").contains("structure_policy"),

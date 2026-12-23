@@ -187,6 +187,7 @@ fn incomplete_declaration_payloads_are_rejected_by_the_cli() {
                 .retain(|class| !class.node.ends_with("#App\\Models::OverrideBuilder")),
             _ => changed.php = None,
         }
+        changed = changed.sealed();
         assert!(
             codemap::validate::validate(&changed).is_err(),
             "accepted missing {omission}"
@@ -256,6 +257,7 @@ class Owner extends Model {
                 *changed.report.edge_counts.get_mut("contains").unwrap() += 1;
             }
         }
+        changed = changed.sealed();
         assert!(
             codemap::validate::validate(&changed).is_err(),
             "accepted {mutation} ownership"
@@ -309,6 +311,7 @@ return new class extends Model {
         .unwrap()
         .anonymous_classes
         .clear();
+    missing_scope = missing_scope.sealed();
     assert!(codemap::validate::validate(&missing_scope).is_err());
 }
 
