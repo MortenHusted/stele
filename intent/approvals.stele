@@ -586,3 +586,13 @@ approval {
   links: [queries_qualify_absence: "sha256:bf940b139f588508aa2418360628bf1e4c4bfe5f6297ecf1bab98dadf480edad"]
   channels: [cli]
 }
+approval {
+  item: check_equals_manual_steps
+  kind: example
+  action: approve
+  by: "MortenHusted"
+  digest: "sha256:0c8f53c3807d2428d27d113400ad5952e3f17a02be4e34eeea01a80aef2e2569"
+  digest_version: 1
+  links: [check_matches_manual_steps: "sha256:370bad0683c5b7258cac619c05dc1df038b73d3ba5c4619a2565797d3b7da9d9"]
+  channels: [cli]
+}
