@@ -455,6 +455,7 @@ fn a_clean_codebase_passes_every_claim() {
         .call_sites
         .retain(|site| !site.rel_path.starts_with("tests/"));
     snapshot.report = common::report_for(&snapshot);
+    snapshot = snapshot.sealed();
     let evidence = project(
         &snapshot,
         &Options {
@@ -472,6 +473,7 @@ fn absence_requires_positive_admission_even_when_the_census_is_empty() {
     let mut snapshot = common::rust_snapshot(false);
     snapshot.call_sites.clear();
     snapshot.report = common::report_for(&snapshot);
+    snapshot = snapshot.sealed();
     for checker in [Checker::Architecture, Checker::Symbols] {
         let evidence = project(&snapshot, &options(checker)).expect("projection");
         assert!(
@@ -504,6 +506,7 @@ fn census_counts_sites_including_external_targets_and_is_never_a_completeness_cl
         snapshot.call_sites.push(site);
     }
     snapshot.report = common::report_for(&snapshot);
+    snapshot = snapshot.sealed();
     let coverage = codemap_lemmaspec::coverage::Coverage::from_snapshot(&snapshot);
     assert_eq!(
         (coverage.resolved, coverage.recognized, coverage.per_mille),
@@ -555,6 +558,7 @@ fn unresolved_dispatcher_and_missing_or_rejected_admission_never_pass_absence_ch
         let mut empty = snapshot.clone();
         empty.call_sites.clear();
         empty.report = common::report_for(&empty);
+        empty = empty.sealed();
         assert_inconclusive(
             &project(
                 &empty,
@@ -570,10 +574,12 @@ fn unresolved_dispatcher_and_missing_or_rejected_admission_never_pass_absence_ch
         zero.call_sites
             .retain(|site| site.category != codemap_graph::schema::CallSiteCategory::Resolved);
         zero.report = common::report_for(&zero);
+        zero = zero.sealed();
         assert_inconclusive(&project(&zero, &options(checker)).expect("zero resolution"));
 
         let mut parse_error = snapshot.clone();
         parse_error.report.parse_errors = 1;
+        parse_error = parse_error.sealed();
         assert_inconclusive(
             &project(
                 &parse_error,
@@ -595,6 +601,7 @@ fn unresolved_dispatcher_and_missing_or_rejected_admission_never_pass_absence_ch
             arguments: Vec::new(),
         });
         syntax.report = common::report_for(&syntax);
+        syntax = syntax.sealed();
         assert_inconclusive(
             &project(
                 &syntax,
@@ -665,6 +672,7 @@ fn a_core_that_reaches_presentation_is_found_without_admission() {
     site.category = codemap_graph::schema::CallSiteCategory::Unmapped;
     snapshot.call_sites.push(site);
     snapshot.report = common::report_for(&snapshot);
+    snapshot = snapshot.sealed();
     let evidence = project(&snapshot, &architecture_options()).expect("projection");
     let (_, report) = check(Checker::Architecture, &evidence);
     assert!(

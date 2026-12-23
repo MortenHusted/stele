@@ -235,6 +235,7 @@ fn project(
         snapshot.report.parse_errors,
         census,
     );
+    let snapshot = snapshot.sealed();
     crate::validate::validate(&snapshot)?;
     Ok(snapshot)
 }

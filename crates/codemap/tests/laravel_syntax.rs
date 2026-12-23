@@ -159,7 +159,7 @@ fn php_observation_validator_refuses_foreign_payloads_and_invalid_source_identit
     })
     .unwrap();
     snapshot.identity.tools.blade_parser = "unreviewed".into();
-    snapshot.identity.snapshot_id = snapshot.identity.compute_snapshot_id();
+    snapshot = snapshot.sealed();
     assert!(
         codemap::validate::validate(&snapshot)
             .unwrap_err()

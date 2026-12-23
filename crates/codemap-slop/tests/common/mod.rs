@@ -128,7 +128,7 @@ pub fn head_with_clone() -> Snapshot {
             }
         }
     }
-    snapshot
+    snapshot.sealed()
 }
 
 /// The head with the call sites a resolver would leave behind: inside
@@ -170,7 +170,7 @@ pub fn head_with_call_sites() -> Snapshot {
             .or_insert(0) += 1;
     }
     snapshot.report.call_sites_by_category = by_category;
-    snapshot
+    snapshot.sealed()
 }
 
 /// A repository with run-once code beside its application: `app/core.rs`
@@ -221,7 +221,7 @@ pub fn snapshot_with_twins(commit: &str) -> Snapshot {
     snapshot.identity = snapshot.identity.clone().with_twins_policy(
         codemap_graph::schema::twins_policy(Language::Rust).expect("rust has a twin policy"),
     );
-    snapshot
+    snapshot.sealed()
 }
 
 /// The head with a clone group and the same two callables as an exact twin
@@ -238,7 +238,7 @@ pub fn head_with_clone_and_twins() -> Snapshot {
     snapshot.identity = snapshot.identity.clone().with_twins_policy(
         codemap_graph::schema::twins_policy(Language::Rust).expect("rust has a twin policy"),
     );
-    snapshot
+    snapshot.sealed()
 }
 
 /// A class-like definition to place in a file: name, first and last line,
@@ -330,7 +330,7 @@ pub fn with_classes(mut snapshot: Snapshot, classes: &[Class]) -> Snapshot {
             .entry(edge.kind.tag().to_string())
             .or_insert(0) += 1;
     }
-    snapshot
+    snapshot.sealed()
 }
 
 /// The run-once fixture with its classes: `Core` in `app/core.rs` (lines
@@ -384,15 +384,14 @@ pub fn snapshot_with_classes_and_cc(commit: &str, name: &str, cc: u32) -> Snapsh
             measure.cc = cc;
         }
     }
-    snapshot
+    snapshot.sealed()
 }
 
 /// A snapshot measured under a policy name this crate does not read.
 pub fn foreign_policy_snapshot() -> Snapshot {
     let mut snapshot = base_snapshot();
     snapshot.identity.measures_policy = Some("cc-sloc/rust/99".to_string());
-    snapshot.identity.snapshot_id = snapshot.identity.compute_snapshot_id();
-    snapshot
+    snapshot.sealed()
 }
 
 /// The base without any measures: a default extraction.
@@ -401,8 +400,7 @@ pub fn unmeasured_snapshot() -> Snapshot {
     snapshot.measures.clear();
     snapshot.file_measures.clear();
     snapshot.identity.measures_policy = None;
-    snapshot.identity.snapshot_id = snapshot.identity.compute_snapshot_id();
-    snapshot
+    snapshot.sealed()
 }
 
 /// A measured snapshot with no files at all.
@@ -523,7 +521,7 @@ pub fn ruby_snapshot_with_form(commit: &str, forms: &[(&str, FormValues)]) -> Sn
         measure.chain = Some(chain);
         measure.ivars = Some(ivars);
     }
-    snapshot
+    snapshot.sealed()
 }
 
 fn build_for(
@@ -629,6 +627,7 @@ fn build_for(
         clone_groups: Vec::new(),
         twin_pairs: Vec::new(),
     }
+    .sealed()
 }
 
 fn identity_for(language: Language, commit: &str) -> SnapshotIdentity {

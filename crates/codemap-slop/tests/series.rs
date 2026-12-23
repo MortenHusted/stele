@@ -215,6 +215,7 @@ fn a_scoped_series_prints_the_all_files_erosion_beside_each_point() {
             measure.cc = 45;
         }
     }
+    head = head.sealed();
     let dir = history_dir(&[
         ("c000000000000000000000000000000000000000", "Ada", &base),
         ("c111111111111111111111111111111111111111", "Ada", &head),

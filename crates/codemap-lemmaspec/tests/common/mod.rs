@@ -132,7 +132,7 @@ pub fn measured_rust_snapshot(main_cc: u32) -> Snapshot {
     measure_every_callable(&mut snapshot, |node| {
         if node.id == main_id() { main_cc } else { 3 }
     });
-    snapshot
+    snapshot.sealed()
 }
 
 pub fn cards_index_id() -> String {
@@ -248,6 +248,7 @@ pub fn positive_path_fixture() -> (Snapshot, positive_path::Options, String) {
         });
     }
     snapshot.report = report_for(&snapshot);
+    snapshot = snapshot.sealed();
     codemap_graph::validate(&snapshot).unwrap();
     (
         snapshot,
@@ -421,7 +422,7 @@ pub fn measured_ruby_snapshot(index_cc: u32, title_cc: u32) -> Snapshot {
             title_cc
         }
     });
-    snapshot
+    snapshot.sealed()
 }
 
 fn measure_every_callable(snapshot: &mut Snapshot, cc: impl Fn(&Node) -> u32) {
@@ -572,7 +573,7 @@ impl Fixture {
             snapshot.php = Some(php_syntax(&snapshot));
         }
         snapshot.report = report_for(&snapshot);
-        snapshot
+        snapshot.sealed()
     }
 }
 

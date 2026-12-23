@@ -74,6 +74,7 @@ fn a_moved_callable_that_got_harder_is_paired_not_reborn() {
         .find(|m| m.node_id == moved)
         .expect("moved measure")
         .cc = 4;
+    head = head.sealed();
     let (b, h) = measured_pair(&base, &head).expect("pair");
     let report = change_report(&b, &h, 10);
     let finding = report

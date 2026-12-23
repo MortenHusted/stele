@@ -28,21 +28,20 @@ use crate::schema::{
 
 /// Validate a complete snapshot. Returns `Ok(())` when all gates pass.
 pub fn validate(snapshot: &Snapshot) -> Result<()> {
-    let mut errors: Vec<String> = Vec::new();
-
-    // Identity consistency.
-    let expected_id = snapshot.identity.compute_snapshot_id();
-    if snapshot.identity.snapshot_id != expected_id {
-        errors.push(format!(
-            "snapshot_id mismatch: identity says {}, computed {}",
-            snapshot.identity.snapshot_id, expected_id
-        ));
-    }
     if snapshot.identity.schema_version != crate::schema::SCHEMA_VERSION {
-        errors.push(format!(
-            "schema_version mismatch: {} != {}",
+        bail!(
+            "schema_version mismatch: the snapshot is {}, this version reads {}; extract it again",
             snapshot.identity.schema_version,
             crate::schema::SCHEMA_VERSION
+        );
+    }
+    let mut errors: Vec<String> = Vec::new();
+
+    let expected_id = snapshot.clone().sealed().identity.snapshot_id;
+    if snapshot.identity.snapshot_id != expected_id {
+        errors.push(format!(
+            "snapshot_id mismatch: identity says {}, the contents give {expected_id}",
+            snapshot.identity.snapshot_id
         ));
     }
     validate_tool_identity(snapshot, &mut errors);
@@ -1943,6 +1942,12 @@ mod tests {
         }
     }
 
+    /// Validate the facts under an ID that matches them, so a refusal is
+    /// about the facts.
+    fn validate(snapshot: &Snapshot) -> Result<()> {
+        super::validate(&snapshot.clone().sealed())
+    }
+
     fn snapshot_with(identity: SnapshotIdentity, node: Node, rel_path: &str) -> Snapshot {
         let mut node_counts = std::collections::BTreeMap::new();
         node_counts.insert("file".to_string(), 1);
@@ -1986,7 +1991,6 @@ mod tests {
             "aarch64-apple-darwin".into(),
             None,
         );
-        identity.snapshot_id = identity.compute_snapshot_id();
         let mut snapshot = snapshot_with(identity, file_node("rust:file:a.rs", "a.rs"), "a.rs");
         for (id, kind) in [
             ("rust:type:a.rs#Item", NodeKind::Type(TypeKind::Struct)),
@@ -2006,7 +2010,6 @@ mod tests {
             provenance,
         });
         let refresh = |snapshot: &mut Snapshot| {
-            snapshot.identity.snapshot_id = snapshot.identity.compute_snapshot_id();
             snapshot.report.node_counts.clear();
             for node in &snapshot.nodes {
                 *snapshot
@@ -2113,7 +2116,6 @@ mod tests {
             "aarch64-apple-darwin".into(),
             None,
         );
-        identity.snapshot_id = identity.compute_snapshot_id();
         let snap = snapshot_with(identity, file_node("ruby:file:app.rb", "app.rb"), "app.rb");
         let err = validate(&snap).unwrap_err().to_string();
         assert!(err.contains("rust-analyzer semantic identity"), "{err}");

@@ -1,8 +1,8 @@
 {
   "identity": {
-    "schema_version": "codemap.snapshot.v9",
+    "schema_version": "codemap.snapshot.v10",
     "language": "rust",
-    "extractor_version": "0.6.1",
+    "extractor_version": "0.9.1",
     "repository": {
       "id": "https://example.test/synthetic-topology.git",
       "is_canonical": false
@@ -25,7 +25,7 @@
       }
     },
     "dirty": false,
-    "snapshot_id": "3922dec9e05f7b1660bfb2d4f790950f04c1f2eb712818adf02d705fbe17484b"
+    "snapshot_id": "fbbcfb4f6540acbb6b5e0e796596119f42dacdd93450be1b1e37d53cf66b535e"
   },
   "files": [
     {
@@ -55,7 +55,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -80,7 +80,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -105,7 +105,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -130,7 +130,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -155,7 +155,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -180,7 +180,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -203,7 +203,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -226,7 +226,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -249,7 +249,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "TreeSitter",
         "confidence": 255
       }
@@ -272,7 +272,7 @@
           "end_col": 0
         },
         "file_hash": "synthetic-file-hash",
-        "extractor_version": "0.6.1",
+        "extractor_version": "0.9.1",
         "fact_source": "RustAnalyzer",
         "confidence": 255
       }

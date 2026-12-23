@@ -7,7 +7,12 @@ use codemap::schema::{
     CallSite, CallSiteCategory, Edge, EdgeKind, FactSource, FileRecord, Language, Node, NodeKind,
     Provenance, RepoIdentity, Report, Snapshot, SnapshotIdentity, Span, ToolVersions,
 };
-use codemap::validate;
+
+/// Validate the facts under an ID that matches them, so a refusal is
+/// about the facts.
+fn validate(snapshot: &Snapshot) -> anyhow::Result<()> {
+    codemap::validate(&snapshot.clone().sealed())
+}
 
 /// Build a minimal valid snapshot. Each negative test clones this and
 /// mutates one aspect.
@@ -598,4 +603,45 @@ fn call_site_arguments_outside_ruby_are_rejected() {
         validate(&snap).is_err(),
         "only Ruby call sites carry arguments"
     );
+}
+
+#[test]
+fn a_fact_changed_after_extraction_no_longer_matches_the_id() {
+    let mut snap = minimal_snapshot();
+    snap.call_sites.push(call_site(CallSiteCategory::Observed));
+    snap.report
+        .call_sites_by_category
+        .insert("Observed".into(), 1);
+    let written = snap.sealed();
+    codemap::validate(&written).expect("the snapshot as written validates");
+
+    let mut changed = written.clone();
+    changed.call_sites[0].raw_name = "invented".into();
+    let error = codemap::validate(&changed).expect_err("a changed call name");
+    assert!(
+        error.to_string().contains("snapshot_id mismatch"),
+        "{error}"
+    );
+    validate(&changed).expect("only the ID refuses it");
+    assert_ne!(
+        written.identity.snapshot_id,
+        changed.sealed().identity.snapshot_id,
+        "different facts have different IDs"
+    );
+}
+
+#[test]
+fn a_previous_schema_is_refused_with_both_versions_and_the_remedy() {
+    let mut snap = minimal_snapshot();
+    snap.identity.schema_version = "codemap.snapshot.v9".into();
+    let error = codemap::validate(&snap)
+        .expect_err("a v9 snapshot")
+        .to_string();
+    for part in [
+        "codemap.snapshot.v9",
+        "codemap.snapshot.v10",
+        "extract it again",
+    ] {
+        assert!(error.contains(part), "{error}");
+    }
 }

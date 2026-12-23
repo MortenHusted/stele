@@ -405,7 +405,8 @@ pub(crate) fn assemble_native(
         file_measures: vec![],
         clone_groups: vec![],
         twin_pairs: vec![],
-    };
+    }
+    .sealed();
     crate::validate(&snapshot)?;
     Ok(snapshot)
 }
@@ -543,7 +544,7 @@ mod source_tests {
             .as_mut()
             .unwrap()
             .policy = "mypyc-native/single-unit/2.3.1".to_owned();
-        historical.identity.snapshot_id = historical.identity.compute_snapshot_id();
+        historical = historical.sealed();
         crate::validate(&historical).unwrap();
         let path = labels["declarations"][0].as_str().unwrap();
         let mut kinds: Vec<_> = snapshot
@@ -665,7 +666,7 @@ mod source_tests {
         let mut invalid = snapshot;
         invalid.identity.tools.mypyc = None;
         invalid.identity.python.as_mut().unwrap().native = None;
-        invalid.identity.snapshot_id = invalid.identity.compute_snapshot_id();
+        invalid = invalid.sealed();
         assert!(crate::validate(&invalid).is_err());
     }
 

@@ -128,6 +128,7 @@ fn the_change_report_holds_both_sides_to_the_scope() {
             measure.cc = 12;
         }
     }
+    head = head.sealed();
     let scope = Scope::excluding(["db/migrate/"]).expect("valid scope");
     let (b, h) = measured_pair_in(&base, &head, &scope).expect("pair");
     let report = change_report(&b, &h, 10);

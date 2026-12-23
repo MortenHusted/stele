@@ -67,6 +67,7 @@ fn leaf_ids<'a>(node: &'a serde_json::Value, ids: &mut Vec<&'a str>) {
 fn malicious_source_names_cannot_close_the_data_script() {
     let mut source = snapshot("rust");
     source.nodes[1].name = "</script><script>alert('&')</script>".into();
+    source = source.sealed();
     let topology = project(&source, Scope::default()).unwrap();
     let html = render_html(&topology).unwrap();
     assert!(!html.contains("</script><script>alert"));
@@ -79,6 +80,7 @@ fn malicious_source_names_cannot_close_the_data_script() {
 fn malformed_snapshots_are_rejected_before_projection() {
     let mut source = snapshot("rust");
     source.call_sites[0].category = CallSiteCategory::Candidate;
+    source = source.sealed();
     assert!(project(&source, Scope::default()).is_err());
 }
 
@@ -272,6 +274,7 @@ fn unresolved_sites_belong_only_to_unique_innermost_callables() {
     nested.provenance.span.end_line = 7;
     source.nodes.push(nested.clone());
     *source.report.node_counts.get_mut("function").unwrap() += 1;
+    source = source.sealed();
     let topology = project(&source, Scope::default()).unwrap();
     let owner = annotated_nodes(&topology.root);
     assert_eq!(owner, vec![nested.id.clone()]);
@@ -280,6 +283,7 @@ fn unresolved_sites_belong_only_to_unique_innermost_callables() {
     equally_inner.symbol_key.push_str("_other");
     source.nodes.push(equally_inner);
     *source.report.node_counts.get_mut("function").unwrap() += 1;
+    source = source.sealed();
     let topology = project(&source, Scope::default()).unwrap();
     assert_eq!(
         annotated_nodes(&topology.root),
@@ -307,13 +311,16 @@ fn annotated_nodes(node: &codemap_topology::TreeNode) -> Vec<String> {
 fn snapshot_order_does_not_change_topology_bytes() {
     let mut source = snapshot("rust");
     let first = serde_json::to_string(&project(&source, Scope::default()).unwrap()).unwrap();
+    let sorted_id = source.identity.snapshot_id.clone();
     source.nodes.reverse();
     source.edges.reverse();
     source.call_sites.reverse();
     source.files.reverse();
+    source = source.sealed();
+    let reversed = serde_json::to_string(&project(&source, Scope::default()).unwrap()).unwrap();
     assert_eq!(
         first,
-        serde_json::to_string(&project(&source, Scope::default()).unwrap()).unwrap()
+        reversed.replace(&source.identity.snapshot_id, &sorted_id)
     );
 }
 
@@ -377,7 +384,7 @@ fn hierarchy() -> Snapshot {
             .entry(kind.tag().to_string())
             .or_default() += 1;
     }
-    source
+    source.sealed()
 }
 
 fn edge_kinds(topology: &codemap_topology::Topology) -> Vec<(&str, &str, &str)> {
@@ -512,6 +519,7 @@ fn html_counts_unowned_sites_and_json_lists_them() {
     twin.symbol_key.push_str("_twin");
     source.nodes.push(twin);
     *source.report.node_counts.get_mut("function").unwrap() += 1;
+    source = source.sealed();
     let topology = project(&source, Scope::default()).unwrap();
     assert_eq!(topology.codemap.unowned_call_sites.len(), 1);
     assert_eq!(

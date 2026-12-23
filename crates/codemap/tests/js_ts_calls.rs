@@ -112,7 +112,7 @@ fn assert_semantic_contract(snapshot: &codemap::Snapshot) {
         .unwrap()
         .evidence_sha256
         .clear();
-    invalid.identity.snapshot_id = invalid.identity.compute_snapshot_id();
+    invalid = invalid.sealed();
     assert!(codemap::validate::validate(&invalid).is_err());
     let mut invalid = snapshot.clone();
     let call = invalid

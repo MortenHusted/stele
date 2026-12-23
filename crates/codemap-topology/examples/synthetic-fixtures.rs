@@ -175,7 +175,7 @@ fn main() -> anyhow::Result<()> {
         if language == Language::Php {
             snapshot.php = Some(codemap_graph::schema::PhpSyntax::default());
         }
-        write_fixture(&snapshot, language)?;
+        write_fixture(&snapshot.sealed(), language)?;
     }
     Ok(())
 }

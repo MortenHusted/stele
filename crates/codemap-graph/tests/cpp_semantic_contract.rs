@@ -3,7 +3,6 @@ use codemap_graph::schema::{
     FileRecord, Language, Node, NodeKind, Provenance, RepoIdentity, Report, Snapshot,
     SnapshotIdentity, Span, ToolVersions, canonical_json, edge_id, sha256_hex,
 };
-use codemap_graph::validate::validate;
 
 fn inputs() -> CppSemanticInputs {
     CppSemanticInputs {
@@ -13,6 +12,12 @@ fn inputs() -> CppSemanticInputs {
         clangd_sha256: "d".repeat(64),
         policy: CPP_SEMANTIC_POLICY.into(),
     }
+}
+
+/// Validate the facts under an ID that matches them, so a refusal is
+/// about the facts.
+fn validate(snapshot: &Snapshot) -> anyhow::Result<()> {
+    codemap_graph::validate(&snapshot.clone().sealed())
 }
 
 fn snapshot() -> Snapshot {
@@ -113,9 +118,10 @@ fn snapshot() -> Snapshot {
     }
 }
 
-fn rejects(mut snapshot: Snapshot, message: &str) {
-    snapshot.identity.snapshot_id = snapshot.identity.compute_snapshot_id();
-    let error = validate(&snapshot).unwrap_err().to_string();
+fn rejects(snapshot: Snapshot, message: &str) {
+    let error = codemap_graph::validate(&snapshot.sealed())
+        .unwrap_err()
+        .to_string();
     assert!(error.contains(message), "{error}");
 }
 
@@ -204,10 +210,10 @@ fn compiler_provenance_is_limited_to_exact_callable_facts() {
 
 #[test]
 fn every_cpp_input_component_changes_identity_without_physical_paths() {
-    let identity = snapshot().identity;
+    let original = snapshot().sealed();
     for component in 0..5 {
-        let mut changed = identity.clone();
-        let inputs = changed.cpp_semantic.as_mut().unwrap();
+        let mut changed = original.clone();
+        let inputs = changed.identity.cpp_semantic.as_mut().unwrap();
         let value = match component {
             0 => &mut inputs.profile_sha256,
             1 => &mut inputs.inputs_sha256,
@@ -216,16 +222,17 @@ fn every_cpp_input_component_changes_identity_without_physical_paths() {
             _ => &mut inputs.policy,
         };
         *value = "e".repeat(64);
-        assert_ne!(identity.snapshot_id, changed.compute_snapshot_id());
+        assert_ne!(
+            original.identity.snapshot_id,
+            changed.sealed().identity.snapshot_id
+        );
     }
-    let mut syntax = identity;
+    let mut syntax = original.identity;
     syntax.cpp_semantic = None;
-    syntax.snapshot_id = syntax.compute_snapshot_id();
     let json = canonical_json(&syntax).unwrap();
     assert!(!json.contains("cpp_semantic"));
     let decoded: SnapshotIdentity = serde_json::from_str(&json).unwrap();
     assert_eq!(canonical_json(&decoded).unwrap(), json);
-    assert_eq!(decoded.compute_snapshot_id(), syntax.snapshot_id);
 }
 
 #[test]

@@ -341,7 +341,7 @@ fn original_unicode_bytes_and_parser_identity_are_enforced() {
     let repo = common::make_repo_with(&[("unicode.ts".into(), source.into())]).unwrap();
     let mut snapshot = extract(&options(&repo)).unwrap();
     snapshot.identity.tools.tree_sitter_javascript.clear();
-    snapshot.identity.snapshot_id = snapshot.identity.compute_snapshot_id();
+    snapshot = snapshot.sealed();
     assert!(codemap::validate(&snapshot).is_err());
 }
 

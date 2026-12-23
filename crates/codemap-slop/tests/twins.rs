@@ -152,7 +152,7 @@ fn the_change_report_lists_introduced_pairs_and_needs_twins_on_both_sides() {
 
     let mut base = snapshot_with_twins(BASE_COMMIT);
     base.twin_pairs.truncate(1);
-    base.identity.snapshot_id = base.identity.compute_snapshot_id();
+    base = base.sealed();
     let (b, h) = measured_pair(&base, &head).expect("pair");
     let report = change_report(&b, &h, 10);
     let introduced = report
@@ -173,10 +173,10 @@ fn the_change_report_lists_introduced_pairs_and_needs_twins_on_both_sides() {
     let scope = Scope::excluding(["db/migrate/"]).expect("valid scope");
     let mut head_only_migration = snapshot_with_twins(HEAD_COMMIT);
     head_only_migration.twin_pairs.truncate(1);
-    head_only_migration.identity.snapshot_id = head_only_migration.identity.compute_snapshot_id();
+    head_only_migration = head_only_migration.sealed();
     let mut empty_base = snapshot_with_twins(BASE_COMMIT);
     empty_base.twin_pairs.clear();
-    empty_base.identity.snapshot_id = empty_base.identity.compute_snapshot_id();
+    empty_base = empty_base.sealed();
     let (b, h) = measured_pair_in(&empty_base, &head_only_migration, &scope).expect("pair");
     let report = change_report(&b, &h, 10);
     assert_eq!(report.twin_pairs_introduced.as_ref().map(Vec::len), Some(0));

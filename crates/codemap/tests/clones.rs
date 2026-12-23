@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use codemap::schema::{
     CLONE_MIN_LINES, CLONE_MIN_TOKENS, CloneGroup, Language, NodeKind, Snapshot, measures_policy,
 };
-use codemap::{ExtractOptions, extract, to_json, validate};
+use codemap::{ExtractOptions, extract, to_json};
 use serde::Deserialize;
 
 mod common;
@@ -56,6 +56,12 @@ fn options(repo: &std::path::Path, language: Language, measures: bool) -> Extrac
         measures,
         twins: false,
     }
+}
+
+/// Validate the facts under an ID that matches them, so a refusal is
+/// about the facts.
+fn validate(snapshot: &Snapshot) -> anyhow::Result<()> {
+    codemap::validate(&snapshot.clone().sealed())
 }
 
 fn measured_snapshot_for(language: Language) -> Snapshot {
