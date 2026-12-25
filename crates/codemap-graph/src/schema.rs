@@ -84,7 +84,7 @@ pub const fn measures_policy(language: Language) -> Option<&'static str> {
         Language::Php => Some(MEASURES_POLICY_PHP_FORM_V1),
         Language::Go => Some(MEASURES_POLICY_GO_FORM_V1),
         Language::Ruby => Some(MEASURES_POLICY_RUBY_FORM_V1),
-        Language::Cpp | Language::JsTs | Language::Python => None,
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => None,
     }
 }
 
@@ -100,7 +100,7 @@ pub const fn measures_policy(language: Language) -> Option<&'static str> {
 pub const fn form_measures_available(language: Language) -> bool {
     match language {
         Language::Ruby | Language::Rust | Language::Php | Language::Go => true,
-        Language::Cpp | Language::JsTs | Language::Python => false,
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => false,
     }
 }
 
@@ -111,7 +111,7 @@ pub const fn form_measures_available(language: Language) -> bool {
 pub const fn clone_measures_available(language: Language) -> bool {
     match language {
         Language::Rust | Language::Php | Language::Go | Language::Ruby => true,
-        Language::Cpp | Language::JsTs | Language::Python => false,
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => false,
     }
 }
 
@@ -157,7 +157,7 @@ pub const fn twins_policy(language: Language) -> Option<&'static str> {
         Language::Ruby => Some("twins/ruby/1"),
         Language::Php => Some("twins/php/1"),
         Language::Go => Some("twins/go/1"),
-        Language::Cpp | Language::JsTs | Language::Python => None,
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => None,
     }
 }
 
@@ -175,6 +175,7 @@ pub const fn structure_policy(language: Language) -> Option<&'static str> {
         Language::Cpp => Some("spelled/cpp/1"),
         Language::JsTs => Some("spelled/js_ts/1"),
         Language::Python => Some("spelled/python/1"),
+        Language::FSharp => Some("compiled/fsharp/1"),
         Language::Rust | Language::Ruby | Language::Php | Language::Go => None,
     }
 }
@@ -195,6 +196,9 @@ pub enum Language {
     #[serde(rename = "js_ts")]
     JsTs,
     Python,
+    /// F# as one prepared project profile compiles it. There is no
+    /// syntax-only F# snapshot.
+    FSharp,
 }
 
 impl Language {
@@ -208,6 +212,7 @@ impl Language {
             Self::Cpp => "cpp",
             Self::JsTs => "js_ts",
             Self::Python => "python",
+            Self::FSharp => "fsharp",
         }
     }
 
@@ -221,6 +226,7 @@ impl Language {
             Self::Cpp => "cpp:",
             Self::JsTs => "js_ts:",
             Self::Python => "python:",
+            Self::FSharp => "fsharp:",
         }
     }
 
@@ -231,6 +237,7 @@ impl Language {
             Self::Rust | Self::Php | Self::Go | Self::Cpp | Self::JsTs => FactSource::TreeSitter,
             Self::Ruby => FactSource::Prism,
             Self::Python => FactSource::Cpython,
+            Self::FSharp => FactSource::FSharpCompiler,
         }
     }
 }
@@ -767,6 +774,10 @@ pub struct SnapshotIdentity {
     /// Content identities for the guarded, explicitly selected JS/TS project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub js_ts_semantic: Option<JsTsSemanticInputs>,
+    /// Present exactly on F# snapshots; absent, it is not serialized, so
+    /// every other language hashes as it did before the field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fsharp: Option<FSharpInputs>,
     /// SHA-256 of the canonical serialization of the whole snapshot with
     /// this field empty, set by [`Snapshot::sealed`]. Deterministic across
     /// processes.
@@ -878,6 +889,50 @@ impl JsTsSemanticInputs {
     }
 }
 
+pub const FSHARP_POLICY: &str = "fsharp-compiler/prepared-project/1";
+
+/// Content identities for one prepared F# project, without physical paths.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FSharpInputs {
+    pub policy: String,
+    pub target_framework: String,
+    pub language_version: String,
+    pub defines: Vec<String>,
+    pub compiler_version: String,
+    pub runtime_version: String,
+    /// Ordered source paths and contents, ordered reference names and
+    /// contents, and every option above.
+    pub project_sha256: String,
+    pub runtime_sha256: String,
+    pub helper_sha256: String,
+    pub evidence_sha256: String,
+}
+
+impl FSharpInputs {
+    #[must_use]
+    pub fn is_valid(&self) -> bool {
+        self.policy == FSHARP_POLICY
+            && [
+                &self.target_framework,
+                &self.language_version,
+                &self.compiler_version,
+                &self.runtime_version,
+            ]
+            .into_iter()
+            .all(|value| !value.is_empty())
+            && self.defines.windows(2).all(|pair| pair[0] < pair[1])
+            && [
+                &self.project_sha256,
+                &self.runtime_sha256,
+                &self.helper_sha256,
+                &self.evidence_sha256,
+            ]
+            .into_iter()
+            .all(|digest| valid_sha256(digest))
+    }
+}
+
 /// Content identities for one guarded C++ compilation profile. Physical roots
 /// and installation paths stay outside snapshot identity.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -934,6 +989,8 @@ pub enum NodeKind {
     Function,
     Method,
     Macro,
+    /// F# union case. A case is constructed or matched, never called.
+    UnionCase,
     /// Synthesized node representing an in-repository `use` target that
     /// could not be mapped to a concrete definition. Required so an
     /// `imports` edge never dangles. Distinct from `ExternalSymbol` in
@@ -969,6 +1026,7 @@ impl NodeKind {
             Self::Function => "function",
             Self::Method => "method",
             Self::Macro => "macro",
+            Self::UnionCase => "union_case",
             Self::ImportRef => "importref",
         }
     }
@@ -1065,6 +1123,10 @@ pub enum FactSource {
     Cpython,
     /// Guarded mypyc direct-call evidence admitted against original bodies.
     Mypyc,
+    /// FSharp.Compiler.Service over one prepared project profile, admitted
+    /// against exact source text. Authoritative for F# structure and for
+    /// saturated calls of module functions.
+    FSharpCompiler,
 }
 
 impl FactSource {
@@ -1080,6 +1142,7 @@ impl FactSource {
             Self::TypeScript => "typescript",
             Self::Cpython => "cpython",
             Self::Mypyc => "mypyc",
+            Self::FSharpCompiler => "fsharp-compiler",
         }
     }
 }
@@ -1640,6 +1703,7 @@ impl SnapshotIdentity {
                         .as_ref()
                         .is_some_and(|native| native.matches_tools(&self.tools))
             }),
+            Language::FSharp => self.fsharp.as_ref().is_some_and(FSharpInputs::is_valid),
         }
     }
 
@@ -1668,6 +1732,7 @@ impl SnapshotIdentity {
             structure_policy: structure_policy(language).map(ToString::to_string),
             cpp_semantic: None,
             js_ts_semantic: None,
+            fsharp: None,
             snapshot_id: String::new(),
         }
     }

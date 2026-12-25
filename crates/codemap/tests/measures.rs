@@ -54,7 +54,9 @@ fn expected_for(language: Language) -> Expected {
         Language::Php => include_str!("fixtures/measures/php/expected.json"),
         Language::Go => include_str!("fixtures/measures/go/expected.json"),
         Language::Ruby => include_str!("fixtures/measures/ruby/expected.json"),
-        Language::Cpp | Language::JsTs | Language::Python => panic!("cpp has no measures oracle"),
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => {
+            panic!("cpp has no measures oracle")
+        }
     };
     serde_json::from_str(text).expect("parse the hand-counted oracle")
 }

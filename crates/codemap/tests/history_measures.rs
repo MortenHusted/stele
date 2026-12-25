@@ -43,7 +43,9 @@ fn two_commit_repo(language: Language) -> PathBuf {
             "later.go",
             "package fixture\n\nfunc later(x int) int {\n\tif x > 1 {\n\t\treturn x\n\t}\n\treturn 0\n}\n",
         ),
-        Language::Cpp | Language::JsTs | Language::Python => panic!("cpp has no measures history"),
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => {
+            panic!("cpp has no measures history")
+        }
     };
     std::fs::write(repo.join(rel), body).expect("write second file");
     git(&repo, &["add", "-A"]);

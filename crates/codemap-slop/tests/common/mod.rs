@@ -651,7 +651,7 @@ fn identity_for(language: Language, commit: &str) -> SnapshotIdentity {
                 "triple".into(),
                 None,
             ),
-            Language::Cpp | Language::JsTs | Language::Python => {
+            Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => {
                 panic!("cpp has no measures identity")
             }
         },

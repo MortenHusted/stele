@@ -53,7 +53,7 @@ pub fn is_shipped_definition(language: Language, node: &Node) -> bool {
         Language::Go => !is_go_test_file(&node.provenance.rel_path),
         // C++ has no shipping policy yet. Absence checkers must not treat
         // that as "nothing ships"; callers keep C++ out of those checkers.
-        Language::Cpp | Language::JsTs | Language::Python => false,
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => false,
     }
 }
 
@@ -102,7 +102,9 @@ pub fn classify_file(language: Language, rel_path: &str) -> FileClass {
         Language::Go => (&["cmd", "internal", "pkg"], &[]),
         // No conventional layout yet. Every file stays unclassified so a
         // directory name cannot decide that C++ code is dead.
-        Language::Cpp | Language::JsTs | Language::Python => return FileClass::Unclassified,
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => {
+            return FileClass::Unclassified;
+        }
     };
     if language == Language::Rust {
         let (directories, file_name) = rel_path.rsplit_once('/').unwrap_or(("", rel_path));
@@ -187,7 +189,7 @@ pub fn is_default_entry_point(language: Language, node: &Node) -> bool {
         }
         Language::Go => node.kind == NodeKind::Function && node.symbol_key.ends_with("#main::main"),
         // Entry points are reviewer-declared until a C++ coverage contract exists.
-        Language::Cpp | Language::JsTs | Language::Python => false,
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => false,
     }
 }
 

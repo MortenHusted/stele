@@ -752,6 +752,9 @@ fn validate_edges(
                     Language::Cpp => (FactSource::Clangd, cpp_semantic(snapshot)),
                     Language::JsTs => (FactSource::TypeScript, snapshot.identity.is_semantic()),
                     Language::Python => (FactSource::Mypyc, snapshot.identity.is_semantic()),
+                    Language::FSharp => {
+                        (FactSource::FSharpCompiler, snapshot.identity.is_semantic())
+                    }
                 };
                 if snapshot.identity.language == Language::Cpp {
                     validate_callable_call(&nodes_by_id, e, "C++", errors);
@@ -761,6 +764,9 @@ fn validate_edges(
                 }
                 if snapshot.identity.language == Language::Python {
                     validate_callable_call(&nodes_by_id, e, "Python", errors);
+                }
+                if snapshot.identity.language == Language::FSharp {
+                    validate_callable_call(&nodes_by_id, e, "F#", errors);
                 }
                 if e.provenance.fact_source != expected_source {
                     errors.push(format!(
@@ -834,6 +840,7 @@ fn validate_profiled_census(snapshot: &Snapshot, errors: &mut Vec<String>) {
         Language::Cpp => "C++",
         Language::JsTs => "JS/TS",
         Language::Python => "Python",
+        Language::FSharp => "F#",
         _ => return,
     };
     let mut calls: BTreeMap<_, Vec<_>> = BTreeMap::new();
@@ -1492,7 +1499,11 @@ fn validate_call_sites(
             || (call_site.category == CallSiteCategory::Unsupported
                 && !matches!(
                     snapshot.identity.language,
-                    Language::Cpp | Language::JsTs | Language::Python | Language::Ruby
+                    Language::Cpp
+                        | Language::JsTs
+                        | Language::Python
+                        | Language::Ruby
+                        | Language::FSharp
                 ))
             || (call_site.category == CallSiteCategory::Unprofiled
                 && !matches!(snapshot.identity.language, Language::Cpp | Language::JsTs))
@@ -1690,6 +1701,17 @@ fn validate_tool_identity(snapshot: &Snapshot, errors: &mut Vec<String>) {
                 errors.push("Python native tool and input identities disagree".into());
             }
         }
+        Language::FSharp => {
+            if *tools != crate::schema::ToolVersions::default() {
+                errors.push("F# snapshot carries another tool identity".into());
+            }
+            if !snapshot.identity.is_semantic() {
+                errors.push("F# snapshot requires a complete project identity".into());
+            }
+        }
+    }
+    if snapshot.identity.language != Language::FSharp && snapshot.identity.fsharp.is_some() {
+        errors.push("F# project identity in another language snapshot".into());
     }
     if snapshot.identity.language != Language::Python
         && (snapshot.identity.python.is_some() || tools.python.is_some() || tools.mypyc.is_some())
@@ -1898,6 +1920,7 @@ mod tests {
             Language::Cpp => ToolVersions::syntax_cpp(),
             Language::JsTs => ToolVersions::syntax_js_ts(),
             Language::Python => ToolVersions::syntax_python(),
+            Language::FSharp => ToolVersions::default(),
         };
         SnapshotIdentity::build(
             language,

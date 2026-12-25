@@ -31,6 +31,7 @@ pub(crate) mod cpp_snapshot;
 pub(crate) mod cpp_syntax;
 pub mod erb;
 pub(crate) mod extract;
+pub mod fsharp;
 pub(crate) mod git;
 pub(crate) mod go_lsp;
 pub(crate) mod go_syntax;
@@ -109,6 +110,7 @@ pub use extract::{
     extract_at_commit_semantic_with, extract_at_commit_with, extract_with_trust, extract_worktree,
     extract_worktree_with_trust, to_json,
 };
+pub use fsharp::{FSharpProfile, extract_fsharp};
 pub use history::{HistoryOptions, HistorySummary, Selector, walk as walk_history};
 pub use js_ts_snapshot::{JsTsExtractConfig, extract_js_ts, extract_js_ts_worktree};
 pub use runtime::{

@@ -42,7 +42,7 @@ fn tools(language: Language) -> ToolVersions {
             "go synthetic".into(),
             "synthetic-bundle".into(),
         ),
-        Language::Cpp | Language::JsTs | Language::Python => {
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => {
             panic!("C++ is syntax-only: it has no proven calls to render")
         }
     }
@@ -72,7 +72,7 @@ const fn source(language: Language) -> (&'static str, FactSource) {
         Language::Ruby => ("app/controllers/demo.rb", FactSource::RubyLsp),
         Language::Php => ("src/demo.php", FactSource::Phpactor),
         Language::Go => ("cmd/demo/main.go", FactSource::Gopls),
-        Language::Cpp | Language::JsTs | Language::Python => {
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => {
             panic!("C++ is syntax-only: it has no proven calls to render")
         }
     }

@@ -44,7 +44,12 @@ fn expected_for(language: Language) -> Expected {
     let text = match language {
         Language::Rust => include_str!("fixtures/twins/rust/expected.json"),
         Language::Ruby => include_str!("fixtures/twins/ruby/expected.json"),
-        Language::Php | Language::Go | Language::Cpp | Language::JsTs | Language::Python => {
+        Language::Php
+        | Language::Go
+        | Language::Cpp
+        | Language::JsTs
+        | Language::Python
+        | Language::FSharp => {
             panic!("no twin oracle for {}", language.tag())
         }
     };
@@ -74,7 +79,8 @@ const fn callable_kind(language: Language) -> NodeKind {
         | Language::Go
         | Language::Cpp
         | Language::JsTs
-        | Language::Python => NodeKind::Function,
+        | Language::Python
+        | Language::FSharp => NodeKind::Function,
     }
 }
 
