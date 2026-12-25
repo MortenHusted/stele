@@ -1,0 +1,293 @@
+// An F# adapter over one prepared project, from a proof of concept to an
+// accepted language. The proof of concept and the labelled public corpus in
+// benchmarks/fsharp exist in this tree. F# is not an accepted language until
+// accept_fsharp is done.
+//
+// Call-site categories used below: Resolved is a proven call, Candidate a use
+// that is not a call, Unsupported a call whose target or caller the adapter
+// does not model, ExternalCrate a call into another compiled project.
+// `stele plan check plans/fsharp-adapter.stele` checks it.
+plan fsharp_adapter {
+  use "../intent/catalog.stele" as intent
+
+  definition fsharp_edges_are_compiled_calls {
+    refines: intent.answers_from_facts
+    realized_by: [
+      "toolchain/fsharp/Collect.fs",
+      "crates/codemap/src/fsharp.rs",
+    ]
+    text: "An F# calls edge means that the compiler's type-checked program holds a call of that one function or member at that place, with every argument group its declaration takes. A partial application, a function used as a value, a call through a parameter or an interface, and a call the compiler erased or quoted are never edges. The call is the one the source writes, before inlining."
+    examples: [
+      "let area = scale 2 |> twice gives an edge to twice and none to scale, which still waits for an argument.",
+      "assert (f x > 0) gives an edge to f with DEBUG defined and none without it, from the same source tree.",
+      "In Result.bind of FsToolkit.ErrorHandling, binder x calls a parameter and gives no edge.",
+    ]
+  }
+
+  definition fsharp_withheld_uses_are_named {
+    refines: intent.fails_closed
+    realized_by: [
+      "toolchain/fsharp/Collect.fs",
+      "crates/codemap/src/fsharp.rs",
+      "rust:crates/codemap/src/cli.rs#run_impact",
+    ]
+    text: "When an F# snapshot holds uses of a function or member that are not proven calls, a question about that function says how many and where, so an answer with no callers is never read as no dependents. That includes calls the source only implies, such as the Bind behind let! in a computation expression."
+    examples: [
+      "In the corpus, MergeSources is the only caller of Result.zip. When a caller cannot be shown as an edge, asking for the upstream calls of zip names that use instead of printing only that there is no path.",
+      "A function passed only to List.map has no callers, and the answer names the place it is passed.",
+      "result { let! x = load () in return x } is named as a use of ResultBuilder.Bind and of ResultBuilder.Return.",
+    ]
+  }
+
+  definition fsharp_project_is_prepared {
+    refines: intent.fails_closed
+    realized_by: [
+      "crates/codemap/src/fsharp.rs",
+      "toolchain/fsharp/profile.py",
+      "toolchain/fsharp/prepare.sh",
+    ]
+    text: "F# facts come from one explicit profile: ordered sources and references, defines, language version and target framework, with the compiler, its runtime and every reference pinned by content. Stele evaluates no project file, runs no build, restore, script or type provider, and refuses a profile whose inputs are missing, changed or do not compile."
+    examples: [
+      "A reference whose bytes differ from the profile is refused before the compiler starts.",
+      "A script in the source list is refused, and a script elsewhere in the repository is counted as unread.",
+    ]
+  }
+
+  decision compiler_service_over_a_grammar {
+    governs: [fsharp_edges_are_compiled_calls]
+    text: "FSharp.Compiler.Service from an installed SDK establishes types, symbols and argument counts, and a source application becomes an edge only when the type-checked program holds the matching call."
+    rejected: "The Ionide tree-sitter grammar: it has no symbols, so it cannot tell a call from a partial application or join a signature to its implementation. Symbol uses alone: the proof of concept then reported calls inside an erased assert and a quoted LINQ argument."
+  }
+  decision the_compiled_call_lies_within_the_application {
+    governs: [fsharp_edges_are_compiled_calls]
+    text: "A compiled call proves a name only when it lies inside the application the source writes for that name. Accepting any compiled call around the name let a call the compiler erased borrow the call of a wider application of the same function. This rule withheld every false edge the reviewers had found, restored real outer calls that were withheld, and left the corpus and the fixture as they were."
+    rejected: "Letting partial applications claim the call around them: a second reviewer still got false edges when the outer name carries a type annotation. Special cases for assert and Debug: any method can be conditional."
+  }
+  decision explicit_profile_over_msbuild {
+    governs: [fsharp_project_is_prepared]
+    text: "The operator prepares the profile and Stele checks it. The corpus takes the first four files of the upstream project in upstream order and compiles them for net10.0 and F# 10.0; upstream targets netstandard and a preview language version, so the result describes this profile and not the upstream package."
+    rejected: "Evaluating the project file: it runs code from the repository. Restoring packages: it needs the network and a moving feed."
+  }
+  decision reference_projects_are_compiled_inputs {
+    governs: [fsharp_project_is_prepared]
+    text: "One snapshot holds one project. Another project enters as a pinned compiled reference, and calls into it are ExternalCrate. Several projects in one snapshot wait until a repository the owner names needs them, and then need their own change with a profile that lists the projects in order."
+    rejected: "Reading project references now: identities, compilation order and duplicate module names across projects are untested, and the corpus needs none of them. Joining snapshots by symbol name: a name is not proof."
+  }
+  decision signature_is_a_location {
+    governs: [fsharp_edges_are_compiled_calls]
+    text: "A declaration in a signature file and its implementation are one node, at the implementation. The signature becomes an optional F# field on the node, omitted for every other language as the Python field is and refused there by the validator. The implements edges to the signature file go away."
+    rejected: "Keeping the implements edges: elsewhere that relation joins a type to a trait, and an impact question that follows every relation would walk through a file that implements nothing. Two nodes joined by an edge: callers would split between them."
+  }
+  decision argument_groups_follow_the_declaration_a_caller_sees {
+    governs: [fsharp_edges_are_compiled_calls]
+    text: "Whether a call is full is judged against the signature when the project has one, since that is the type every caller outside the file compiles against. The proof of concept already does this, inside the file too, and the plan only adds the missing test."
+    rejected: "The implementation's parameter count: a signature int -> (int -> int) promises a function after one argument, whatever the body takes."
+  }
+  decision members_before_more_syntax {
+    governs: [fsharp_edges_are_compiled_calls, fsharp_withheld_uses_are_named]
+    text: "Types and members come before other syntax because they hide real dependents: in the corpus 13 of 24 labelled dependencies have a member or a constructor on one side. A member call is an edge only when the member is neither abstract, nor an override, nor reached through an interface or a type constraint. A class that implements an interface of the project gets an implements edge."
+    rejected: "Active patterns, union-case uses and property reads first: they are uses, not calls, and counting them is enough for now. Members as callers without members as targets: the same types and identities are needed for both."
+  }
+  decision overloads_are_told_apart_by_their_types {
+    governs: [fsharp_edges_are_compiled_calls]
+    text: "Overloads of one name are separate nodes, told apart by the parameter types the compiler reports. The identity stays the same when code above the member moves."
+    rejected: "The start offset, which today separates two unions of one name: every edit above it would give the member a new identity. One node for all overloads: an edge would not say which one is called."
+  }
+  decision callers_are_declarations {
+    governs: [fsharp_edges_are_compiled_calls, fsharp_withheld_uses_are_named]
+    text: "Module functions, methods, property accessors and constructors written as new are callers. Code that runs when a module or an object is initialised, which is a module value, a do block or a class-level let, has no caller node, and its calls stay named uses. A call inside a lambda, a local function or an object expression belongs to the declaration around it."
+    rejected: "The module or the type as the caller of its initialisation code: a reader would take the edge for a call by a function of that module."
+  }
+  decision implied_calls_are_named_uses {
+    governs: [fsharp_edges_are_compiled_calls, fsharp_withheld_uses_are_named]
+    text: "A project member that the compiler calls without the source naming it is a named use at the keyword that implies it, never an edge. This covers the builder methods of a computation expression, Dispose behind use, the enumerator behind for, implicit conversions, operators declared on a type, and the member a type constraint is resolved to. The proof of concept drops these, and also uses of record fields, enum cases, exceptions in patterns and type names; the last four are counted, not named."
+    rejected: "An edge at the keyword: every edge so far points at the name of what is called, and a builder may turn the body into data instead of running it. Leaving them out: a builder library would then show almost no dependents, and the corpus is one."
+  }
+  decision constructors_stay_uses {
+    governs: [fsharp_withheld_uses_are_named]
+    text: "A primary constructor has no declaration of its own, so constructing a type through it is a named use of the type and not a calls edge. A constructor written as new has a declaration and is a target like any member."
+    rejected: "An edge from the caller to the type: a type is not called, and other languages here emit none."
+  }
+  decision partial_uses_stay_candidates {
+    governs: [fsharp_edges_are_compiled_calls, fsharp_withheld_uses_are_named]
+    text: "Partial applications and function values stay Candidate and become named uses. Stele does not follow a function value to the place that applies it."
+    rejected: "An edge to the function that was passed: passing a function does not call it. Resolving well-known library functions such as List.map: a list of names is a guess about their bodies."
+  }
+  decision compiler_runs_guarded {
+    governs: [fsharp_project_is_prepared]
+    text: "The helper runs under an operating-system guard on macOS arm64: no network, no other program, no write outside its own directory, and file contents readable only from the pinned inputs and the system libraries. The Python adapter's guard already restricts reads this way. A reviewer ran the helper on the corpus with reads limited to the whole .NET directory, the helper and the system libraries, and got the same bytes. Limiting reads to the pinned files, and that each forbidden action is denied, are still untested. A host without the guard refuses."
+    rejected: "The guard the JS/TS compiler uses, unchanged: it does not restrict reads. The helper's own sealed file system as the only boundary: it runs in the process it is meant to confine."
+  }
+  decision nothing_ships_unguarded {
+    governs: [fsharp_project_is_prepared]
+    text: "The proof of concept stays on its branch until the guard is in place. The first pull request to main holds both, and names F# as experimental in the command help, in readiness and in the README until it is accepted."
+    rejected: "Merging the proof of concept first: a release in between would ship a compiler run that nothing confines. A build feature: a second build to test for one flag that already refuses without a profile."
+  }
+  decision schema_stays_additive {
+    governs: [fsharp_edges_are_compiled_calls, fsharp_withheld_uses_are_named]
+    text: "Every F# field is optional and omitted when absent, so v10 snapshots of other languages keep their bytes and IDs. Saved snapshots written before any F# change are read and written back unchanged in every change of this plan. A version of Stele without F# cannot read an F# snapshot. After the first pull request, each change that alters F# snapshot content raises the F# policy name, so two snapshots made under different rules cannot be mistaken for each other."
+    rejected: "A new schema version: it would make every saved snapshot of seven languages unreadable to add one."
+  }
+  decision labels_before_scores {
+    governs: [fsharp_edges_are_compiled_calls, fsharp_withheld_uses_are_named]
+    text: "Labels are written from public source by a reader who sees no tool output, are pinned by digest, and are reviewed by the owner before F# is accepted. A label states what the source does, never what the adapter supports; the supported shapes are a list of caller kind, target kind and full or partial, written into each corpus descriptor before that corpus is first scored. A change that supports a new shape adds it to every descriptor before the next score. Removing one after a score is an oracle change with its own review. A changed label is an oracle change with its own review. Each corpus must pass alone: no false edge; edges for at least 90% of its supported calls; edges for at least 50% of its known dependencies, which are the labelled full calls whose target is declared in the corpus; and equal bytes from two checkouts. Each has at least 60 labelled sites and five cross-module questions. A cross-module question is one declaration and all its labelled callers from other files. It passes when the callers shown as edges and the withheld uses named for that declaration together equal those callers, with none extra."
+    rejected: "Accepting on the four-file corpus: it has no partial application, no function value and no signature file, and two of its files hold every cross-module call."
+  }
+
+  change pin_the_first_public_corpus {
+    after: [remove_the_known_false_edge]
+    follows: [compiler_service_over_a_grammar, explicit_profile_over_msbuild, labels_before_scores, nothing_ships_unguarded]
+    serves: [fsharp_edges_are_compiled_calls, fsharp_project_is_prepared]
+    touches: [
+      "benchmarks/fsharp/README.md",
+      "benchmarks/fsharp/LICENSE.fstoolkit",
+      "benchmarks/fsharp/fstoolkit.json",
+      "benchmarks/fsharp/fstoolkit-oracle.json",
+      "crates/codemap/tests/fsharp_corpus.rs",
+      "crates/codemap/tests/fsharp_poc.rs",
+      "publication/files.json",
+      "THIRD_PARTY_NOTICES.md",
+    ]
+    text: "Commit the proof of concept, with its adapter, schema and command changes, and its four-file corpus to the branch. Done when the README records the owner's review of the 60 labels with the oracle's sha256, the scoring test passes from two checkouts, the four fixture snapshots and one saved snapshot each of C++, JS/TS and Python round-trip byte for byte, and extracting this repository's Rust with the builds before and after gives equal bytes."
+  }
+  change remove_the_known_false_edge {
+    follows: [compiler_service_over_a_grammar, the_compiled_call_lies_within_the_application]
+    serves: [fsharp_edges_are_compiled_calls, fsharp_project_is_prepared]
+    touches: [
+      "toolchain/fsharp/Collect.fs",
+      "toolchain/fsharp/prepare.sh",
+      "crates/codemap/tests/fsharp_poc.rs",
+      "crates/codemap/tests/fsharp_corpus.rs",
+      "benchmarks/fsharp/fstoolkit.json",
+      "benchmarks/fsharp/README.md",
+    ]
+    text: "Accept a compiled call only inside the application written for the name, and build the helper from a fixed directory so that its bytes do not depend on where it is built. Done when the test an_erased_call_does_not_borrow_the_call_around_it passes, two directories give one helper, the corpus test pins and checks that helper, and the corpus test passes with no expected count, edge or category changed; only helper and source digests change."
+  }
+  change label_the_second_corpus {
+    after: [pin_the_first_public_corpus]
+    follows: [labels_before_scores]
+    serves: [fsharp_edges_are_compiled_calls, fsharp_withheld_uses_are_named]
+    touches: [
+      "benchmarks/fsharp/README.md",
+      "crates/codemap/tests/fsharp_corpus.rs",
+      "publication/files.json",
+      "THIRD_PARTY_NOTICES.md",
+    ]
+    text: "Choose, label and pin a second public corpus before the features it will judge: signature files, overloads, classes behind interfaces, computation expressions, partial applications and functions passed as values. Its descriptor, labels and license go beside the first corpus. Its label format adds rows for a function used as a value and for a member the compiler calls without the source naming it, and allows partial applications. At least five rows each: a call to a function declared in a signature file, a call to an overloaded member, a call through an interface, an implied builder call, a partial application, and a function used as a value. Every such place in the chosen files is labelled, so an edge at an unlabelled place is a false edge. The corpus has at least 60 rows and five cross-module questions. Done when the labels are committed before any score of this corpus is recorded, the owner's review is recorded in the README with the oracle digest, the corpus compiles under a prepared profile without error, and its score is recorded, whatever it is."
+  }
+  change guard_the_compiler {
+    after: [pin_the_first_public_corpus]
+    follows: [compiler_runs_guarded, nothing_ships_unguarded]
+    serves: [fsharp_project_is_prepared]
+    touches: [
+      "crates/codemap/src/fsharp.rs",
+      "crates/codemap/src/runtime.rs",
+      "crates/codemap/src/cli.rs",
+      "crates/codemap/src/readiness.rs",
+      "crates/codemap/tests/fsharp_poc.rs",
+      "AGENTS.md",
+      "README.md",
+      "toolchain/fsharp/prepare.sh",
+      "toolchain/fsharp/profile.py",
+    ]
+    text: "Run the helper under the guard, mark F# experimental in the places above and in AGENTS.md if the owner allows that, then open the first pull request. Done when one probe, run under the exact policy the helper gets, attempts a TCP connection to a local listener, starting /usr/bin/false, a write outside its directory, reading an unpinned file in the repository, and reading an unpinned file inside the .NET directory. Each attempt must fail with permission denied under the guard and succeed in the same probe without it, and a write inside its own directory must succeed under it. The readable system paths are listed by name in the policy and in the test. A host without the guard refuses before the helper starts. The test the_public_corpus_scores_as_recorded passes with no expected value changed."
+  }
+  change name_the_withheld_uses {
+    after: [guard_the_compiler, label_the_second_corpus]
+    follows: [partial_uses_stay_candidates, constructors_stay_uses, schema_stays_additive]
+    serves: [fsharp_withheld_uses_are_named]
+    touches: [
+      "benchmarks/fsharp/fstoolkit.json",
+      "rust:crates/codemap-graph/src/schema.rs#FSharpInputs",
+      "toolchain/fsharp/Collect.fs",
+      "crates/codemap/src/fsharp.rs",
+      "rust:crates/codemap-graph/src/schema.rs#CallSite",
+      "rust:crates/codemap-graph/src/validate.rs#validate_call_sites",
+      "rust:crates/codemap/src/cli.rs#run_impact",
+      "rust:crates/codemap/src/cli.rs#run_context",
+      "crates/codemap/tests/fsharp_corpus.rs",
+    ]
+    text: "Give an F# call site that is not an edge the node it would have reached, when the compiler names one, and let impact and context list those uses after the proven callers. The default direction of impact does not change. Record type-constraint calls as Unsupported sites. Done when zip and ofChoice in the corpus answer with their one withheld use each, bind with one caller and one withheld use, and all 60 labelled sites are recorded. Uses of members wait for add_types_and_members, since a use can only name a node."
+  }
+  change make_the_signature_a_location {
+    after: [guard_the_compiler, label_the_second_corpus]
+    follows: [signature_is_a_location, argument_groups_follow_the_declaration_a_caller_sees, schema_stays_additive]
+    serves: [fsharp_edges_are_compiled_calls]
+    touches: [
+      "benchmarks/fsharp/fstoolkit.json",
+      "rust:crates/codemap-graph/src/schema.rs#FSharpInputs",
+      "toolchain/fsharp/Collect.fs",
+      "crates/codemap/src/fsharp.rs",
+      "rust:crates/codemap-graph/src/schema.rs#Node",
+      "crates/codemap-graph/src/validate.rs",
+      "crates/codemap/tests/fsharp_poc.rs",
+    ]
+    text: "Move the signature position from an implements edge to an optional F# field on the node. Done when the two-file fixture has one node with both positions and no implements edge, the validator refuses the field on another language, and a new test holds the existing rule that a function declared int -> (int -> int) is called in full by one argument."
+  }
+  change add_types_and_members {
+    after: [name_the_withheld_uses, make_the_signature_a_location, label_the_second_corpus]
+    follows: [members_before_more_syntax, overloads_are_told_apart_by_their_types, callers_are_declarations, schema_stays_additive]
+    serves: [fsharp_edges_are_compiled_calls, fsharp_withheld_uses_are_named]
+    touches: [
+      "benchmarks/fsharp/fstoolkit.json",
+      "rust:crates/codemap-graph/src/schema.rs#FSharpInputs",
+      "toolchain/fsharp/Collect.fs",
+      "crates/codemap/src/fsharp.rs",
+      "crates/codemap/tests/fsharp_poc.rs",
+      "crates/codemap/tests/fsharp_corpus.rs",
+    ]
+    text: "Emit classes, records, interfaces and their members, extension members included, as nodes with the existing type and method kinds, and let a member be the caller of a proven call. Name the uses of members the source writes. Done when the four labelled calls from members to module functions in the first corpus are edges, two overloads keep their identities when a line is added above them, and no member call is an edge yet. Fixtures show a property accessor, a constructor written as new and an object expression inside a function as callers, a do block, a module value and a class-level let as named uses, and the implements edge of a class to a project interface."
+  }
+  change name_the_implied_calls {
+    after: [add_types_and_members]
+    follows: [implied_calls_are_named_uses, schema_stays_additive]
+    serves: [fsharp_withheld_uses_are_named]
+    touches: [
+      "benchmarks/fsharp/fstoolkit.json",
+      "rust:crates/codemap-graph/src/schema.rs#FSharpInputs",
+      "toolchain/fsharp/Collect.fs",
+      "crates/codemap/src/fsharp.rs",
+      "crates/codemap/tests/fsharp_poc.rs",
+    ]
+    text: "Name each project member the compiler calls without the source naming it, and count the remaining uses. Done when one fixture for each kind names its member: Bind and Return behind let! and return, Dispose behind use, the enumerator behind for, an implicit conversion, an operator declared on a type and a member found through a type constraint. A fixture for each of record fields, enum cases, exceptions in patterns and type names is counted."
+  }
+  change prove_member_calls {
+    after: [add_types_and_members]
+    follows: [members_before_more_syntax, constructors_stay_uses, schema_stays_additive]
+    serves: [fsharp_edges_are_compiled_calls]
+    touches: [
+      "benchmarks/fsharp/fstoolkit.json",
+      "rust:crates/codemap-graph/src/schema.rs#FSharpInputs",
+      "toolchain/fsharp/Collect.fs",
+      "crates/codemap/src/fsharp.rs",
+      "crates/codemap/tests/fsharp_poc.rs",
+      "crates/codemap/tests/fsharp_corpus.rs",
+    ]
+    text: "Emit an edge for a full call of a member whose target the compiler fixes. Done when the eight labelled member calls in the first corpus are edges, which leaves the one constructor use of its 24 dependencies, and fixture calls through an interface, an abstract member, an override, a type constraint, a delegate and a method used as a value are not, and a member call inside an erased argument gives no edge, checked by byte offset, with DEBUG as the control."
+  }
+  change meet_the_thresholds {
+    after: [prove_member_calls, name_the_implied_calls]
+    follows: [labels_before_scores, reference_projects_are_compiled_inputs]
+    serves: [fsharp_edges_are_compiled_calls, fsharp_withheld_uses_are_named, fsharp_project_is_prepared]
+    touches: [
+      "benchmarks/fsharp/README.md",
+      "crates/codemap/tests/fsharp_corpus.rs",
+    ]
+    text: "Score both corpora against the thresholds, and record extraction time and output size against the existing limits of 120 seconds and 64 MiB, and peak memory, which has no limit yet. Done when each corpus passes every threshold, each extraction finishes under 120 seconds and 64 MiB on the named machine with nothing else running, peak memory is recorded, and both oracle digests equal the reviewed ones. A miss is a finding to bring back, not a reason to relabel."
+  }
+  change accept_fsharp {
+    after: [meet_the_thresholds]
+    follows: [labels_before_scores, schema_stays_additive]
+    serves: [fsharp_edges_are_compiled_calls, fsharp_withheld_uses_are_named, fsharp_project_is_prepared]
+    touches: [
+      "AGENTS.md",
+      "README.md",
+      "intent/facts.stele",
+      "intent/approvals.stele",
+      "intent/runs.stele",
+      "publication/intent-mutations.json",
+      "plans/fsharp-adapter.stele",
+    ]
+    text: "In one pull request, name F# as accepted within this profile on macOS arm64 only, move the three definitions into the catalog with tagged examples and a deliberate break for each, record the approvals the owner names, and mark this plan's changes done. Done when every threshold passes at the commit being merged, the oracle digests equal those the owner reviewed, stele intent record gives only pass, stele plan check on this plan and on plans/stele-plans.stele and stele intent report exit 0, each deliberate break fails its example, and the owner has approved all three definitions by name."
+  }
+}
