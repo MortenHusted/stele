@@ -1,0 +1,57 @@
+{
+  "contract": "stele-fsharp-public-corpus/v1",
+  "language": "fsharp",
+  "status": "candidate; F# is not an accepted language",
+  "repository": "https://github.com/demystifyfp/FsToolkit.ErrorHandling.git",
+  "release": "4.18.0",
+  "commit": "d01168389716a1f4071a337be41c1cb698c14def",
+  "tree": "3b2c30df004f1fdb80684e349179000a1e395a4b",
+  "license": "MIT",
+  "license_file": {
+    "path": "License",
+    "sha256": "86d7b0d64b636b10337477ecf780e6051812c7e0773c69f3cae2ad917403ee71"
+  },
+  "application_oracle": {
+    "path": "benchmarks/fsharp/fstoolkit-oracle.json",
+    "sha256": "76f074b0bc7662e509b70fd749663cc000819fbbfe4b2c6bc1959dedabe00c26"
+  },
+  "source_files": {
+    "src/FsToolkit.ErrorHandling/Shims.fs": "664ca371f9767dfdc17306a76e2b8ce3c00383b691c5abc2486b4bc53dbb601c",
+    "src/FsToolkit.ErrorHandling/Result.fs": "64de09121bd2ac8eeedac2c5f935c0581ab66f73ec323ce1851d25db23897449",
+    "src/FsToolkit.ErrorHandling/ResultCE.fs": "ee02ef3e170b68b9f4272b012be961acf5b841524b10db81d194e2f284f2920d",
+    "src/FsToolkit.ErrorHandling/ResultOp.fs": "f08d2af6209d82a520fa35b75ccbb7539e983dbe63d8d399f64b25bbf60beb00"
+  },
+  "compilation_order": [
+    "src/FsToolkit.ErrorHandling/Shims.fs",
+    "src/FsToolkit.ErrorHandling/Result.fs",
+    "src/FsToolkit.ErrorHandling/ResultCE.fs",
+    "src/FsToolkit.ErrorHandling/ResultOp.fs"
+  ],
+  "supported_shapes": [
+    { "caller_kind": "function", "target_kind": "function", "full": true }
+  ],
+  "profile": {
+    "target_framework": "net10.0",
+    "language_version": "10.0",
+    "defines": [],
+    "sdk_version": "10.0.402",
+    "runtime_version": "10.0.13",
+    "compiler_version": "43.12.402.0",
+    "compiler_service_sha256": "aec2c24b3536bc4f2ba4628a2fb43a4c750ff9095049d3f105ac8e377f0d772c",
+    "fsharp_core_sha256": "bf2e2969dbacaa14aacadfd6bab52544e94a740887f1cf30c574b2bcb68668bd",
+    "reference_count": 168,
+    "references_sha256": "5b4841185bf9221b06d4124f7f3199d524ffc6f4449d52054c163b622e57ae1a",
+    "helper_sha256": "ebfc46b0de1c900337018eeaf0e24051d6881ce322393c53b8fc878ea33f6531",
+    "collect_source_sha256": "ec1c9189b328ec977fc6199d6863e8789a652ec9ab7934e5c22c84b98106bee8",
+    "runtime_sha256": "aeda5e43dc83a553c3bf82c3d986cce8a204659a11442391268a6c49e854075c",
+    "project_sha256": "713e06aa4bad7ac85f4d40c0ce5d845879e4b7ad7b7cb01e1827fb29caa144c3"
+  },
+  "upstream_differences": {
+    "target_frameworks": [
+      "netstandard2.1",
+      "netstandard2.0"
+    ],
+    "language_version": "preview",
+    "compilation": "The first 4 of 31 files, in upstream order."
+  }
+}
