@@ -3,10 +3,14 @@
 # no restore, no network.
 # Usage: prepare.sh DOTNET_ROOT SDK_VERSION RUNTIME_VERSION OUT_DIR
 set -eu
+unset CDPATH
 root=$(cd "$1" && pwd) sdk=$2 runtime=$3 out=$4
 here=$(cd "$(dirname "$0")" && /bin/pwd -P)
 case $here in
-  *[,=]*) echo "prepare.sh: its path must not contain , or =" >&2; exit 1 ;;
+  *[,=\;]*) echo "prepare.sh: its path must not contain , ; or =" >&2; exit 1 ;;
+esac
+case $root in
+  *=*) echo "prepare.sh: the .NET path must not contain =" >&2; exit 1 ;;
 esac
 fsharp=$root/sdk/$sdk/FSharp
 framework=net${runtime%.*}

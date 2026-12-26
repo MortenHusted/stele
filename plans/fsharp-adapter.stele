@@ -161,7 +161,7 @@ plan fsharp_adapter {
       "benchmarks/fsharp/fstoolkit.json",
       "benchmarks/fsharp/README.md",
     ]
-    text: "Accept a compiled call only inside the application written for the name, and build the helper from a fixed directory so that its bytes do not depend on where it is built. Done when the test an_erased_call_does_not_borrow_the_call_around_it passes, two directories give one helper, the corpus test pins and checks that helper, and the corpus test passes with no expected count, edge or category changed; only helper and source digests change."
+    text: "Accept a compiled call only inside the application written for the name, and build the helper with its directory mapped to a fixed name so that its bytes do not depend on where it is built. Done when the test an_erased_call_does_not_borrow_the_call_around_it passes, two directories give one helper, the corpus test pins and checks that helper, and the corpus test passes with no expected count, edge or category changed; only helper and source digests change."
   }
   change label_the_second_corpus {
     after: [pin_the_first_public_corpus]

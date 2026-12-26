@@ -175,6 +175,10 @@ fn the_oracle_is_pinned_and_labels_the_direct_dependents_of_bind() {
         digest(&std::fs::read(root().join("benchmarks/fsharp/LICENSE.fstoolkit")).unwrap()),
         corpus.license_file.sha256
     );
+    assert_eq!(
+        digest(&std::fs::read(root().join("toolchain/fsharp/Collect.fs")).unwrap()),
+        corpus.profile.collect_source_sha256
+    );
     let mut labelled = Vec::new();
     for site in &oracle.sites {
         let shape = Shape {
@@ -249,10 +253,6 @@ fn prepared(corpus: &Corpus) -> FSharpProfile {
     assert!(output.status.success(), "{output:?}");
     let profile: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let helper = &profile["helper"]["files"];
-    assert_eq!(
-        digest(&std::fs::read(root().join("toolchain/fsharp/Collect.fs")).unwrap()),
-        pinned.collect_source_sha256
-    );
     assert_eq!(helper["collect.dll"], pinned.helper_sha256.as_str());
     assert_eq!(
         helper["FSharp.Compiler.Service.dll"],

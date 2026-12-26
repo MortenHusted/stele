@@ -112,8 +112,9 @@ CODEMAP_FSHARP_HELPER=NEW_HELPER_DIR \
 ```
 
 `prepare.sh` gives the same helper bytes from any directory it accepts; it
-refuses a path with a comma or an equals sign. The snapshot ID covers them. The descriptor pins both the helper and its source, so the test
-refuses a helper built from anything else.
+refuses a path with a comma, a semicolon or an equals sign. The snapshot ID
+covers those bytes. The descriptor pins both the helper and its source, so the
+test refuses a helper built from anything else.
 
 The compiler helper is not isolated by the operating system yet. It reads the
 pinned inputs, refuses writes through the compiler's file system and refuses
