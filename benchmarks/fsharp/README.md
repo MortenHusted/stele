@@ -116,6 +116,16 @@ refuses a path with a comma, a semicolon or an equals sign. The snapshot ID
 covers those bytes. The descriptor pins both the helper and its source, so the
 test refuses a helper built from anything else.
 
-The compiler helper is not isolated by the operating system yet. It reads the
-pinned inputs, refuses writes through the compiler's file system and refuses
-type providers, but nothing outside the process enforces that.
+The compiler helper runs under the macOS sandbox. The policy denies everything
+it does not list: the helper can read the pinned files, list `/` and the three
+directories where the runtime looks for its files, read the file that holds the
+macOS version, and write only in its own temporary directory. It cannot use the
+network, start another program or read another process's arguments. It can read
+the metadata of the directories above those files and four hardware values, and
+can tell whether a path exists. macOS also answers a few calls that no rule we
+tried covers: the machine's identifier, the mounted volumes, whether a process
+number exists, and creating empty System V IPC objects. Files the caller of
+Stele leaves open for its children stay open to the helper. Other hosts refuse. The test
+`the_guard_denies_what_the_same_program_can_do_without_it` runs one probe under
+that policy and without it. `prepare.sh` builds the helper outside the sandbox,
+from Stele's own source and the installed SDK.

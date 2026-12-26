@@ -301,6 +301,7 @@
     "crates/codemap/tests/fixtures/fsharp/src/Program.fs",
     "crates/codemap/tests/fixtures/fsharp/src/Shapes.fs",
     "crates/codemap/tests/fixtures/fsharp/src/Shapes.fsi",
+    "crates/codemap/tests/fixtures/fsharp_guard/Probe.fs",
     "crates/codemap/tests/fixtures/go_callable_targets/expected.json",
     "crates/codemap/tests/fixtures/go_callable_targets/go.mod",
     "crates/codemap/tests/fixtures/go_callable_targets/targets.go",

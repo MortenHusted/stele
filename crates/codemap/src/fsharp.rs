@@ -7,8 +7,8 @@
 //! evaluates `MSBuild`, restores a package or reads a project file. Every name
 //! the helper reports is checked against the source text before it is a fact.
 //!
-//! The child process is not sandboxed. It gets an empty environment and pinned
-//! files; an accepted adapter also needs the isolation the JS/TS helper has.
+//! The helper runs under the macOS sandbox, which denies everything `guard`
+//! does not list. A host without that sandbox refuses before the helper starts.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
@@ -31,6 +31,9 @@ use crate::schema::{
 
 const TIMEOUT: Duration = Duration::from_secs(120);
 const RESPONSE_LIMIT: u64 = 64 * 1024 * 1024;
+const SANDBOX: &str = "/usr/bin/sandbox-exec";
+/// The runtime lists `/` to resolve its own path and reads the OS version.
+const SYSTEM_READS: [&str; 2] = ["/", "/System/Library/CoreServices/SystemVersion.plist"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -167,6 +170,7 @@ pub fn extract_fsharp(
         !options.measures && !options.twins,
         "F# measures, clones and twins have no accepted policy"
     );
+    require_guard(std::env::consts::OS, std::env::consts::ARCH, SANDBOX)?;
     profile.validate()?;
     let state = if dirty {
         git::gather_worktree(&options.path, Language::FSharp)?
@@ -335,18 +339,101 @@ impl FSharpProfile {
             "sources": ordered,
             "references": self.references,
         }))?;
-        let home = tempfile::tempdir()?;
-        let mut command = Command::new(self.runtime.directory.join("dotnet"));
+        let private = tempfile::tempdir()?;
+        let home = private.path().canonicalize()?;
+        let mut command = Command::new(SANDBOX);
         command
+            .arg("-p")
+            .arg(self.guard(&home)?)
+            .arg(self.runtime.directory.join("dotnet"))
             .arg("exec")
             .arg(self.helper.directory.join("collect.dll"))
-            .current_dir(home.path())
+            .current_dir(&home)
             .env_clear()
-            .env("HOME", home.path())
+            .env("HOME", &home)
+            .env("TMPDIR", &home)
             .env("DOTNET_EnableDiagnostics", "0")
             .env("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1");
         run_bounded(&mut command, request)
     }
+
+    /// The sandbox policy of the helper. It denies by default, so the network,
+    /// other programs, new processes and system services need no rule. The
+    /// arguments of other processes do: macOS gives them out unless a policy
+    /// denies `process-info*` by name. The runtime does not start without the four hardware values, the
+    /// metadata of the directories above its files, and a listing of three
+    /// directories in which it looks for files.
+    fn guard(&self, home: &Path) -> Result<String> {
+        let runtime = &self.runtime.directory;
+        let helper = &self.helper.directory;
+        let mut reads: BTreeSet<PathBuf> = self
+            .references
+            .iter()
+            .map(|reference| reference.physical.clone())
+            .chain(self.runtime.files.keys().map(|path| runtime.join(path)))
+            .chain(self.helper.files.keys().map(|path| helper.join(path)))
+            .chain([
+                runtime.join("host/fxr"),
+                runtime.join("shared/Microsoft.NETCore.App"),
+                helper.clone(),
+            ])
+            .collect();
+        for path in &reads {
+            // The sandbox matches real paths, so a link would be denied later.
+            ensure!(
+                path.canonicalize()
+                    .with_context(|| format!("find pinned input {}", path.display()))?
+                    == *path,
+                "a pinned input is reached through a link: {}",
+                path.display()
+            );
+        }
+        let ancestors: BTreeSet<_> = reads
+            .iter()
+            .flat_map(|path| path.ancestors().skip(1))
+            .chain(home.ancestors().skip(1))
+            .map(Path::to_owned)
+            .collect();
+        reads.extend(SYSTEM_READS.map(PathBuf::from));
+        let program = quoted(&runtime.join("dotnet"))?;
+        let home = quoted(home)?;
+        Ok(format!(
+            "(version 1)(deny default)\
+             (deny process-info*)(allow process-info* (target self))\
+             (allow sysctl-read (sysctl-name \"hw.memsize\" \"hw.ncpu\" \"hw.pagesize\" \"hw.pagesize_compat\"))\
+             (allow process-exec (literal {program}))\
+             (allow file-read-metadata{})\
+             (allow file-read*{})\
+             (allow file-read* file-write* (subpath {home}))",
+            literals(&ancestors)?,
+            literals(&reads)?,
+        ))
+    }
+}
+
+fn require_guard(system: &str, architecture: &str, sandbox: &str) -> Result<()> {
+    ensure!(
+        (system, architecture) == ("macos", "aarch64") && Path::new(sandbox).is_file(),
+        "F# extraction needs the macOS sandbox on Apple silicon ({sandbox})"
+    );
+    Ok(())
+}
+
+/// The sandbox reads JSON strings, except for escaped control characters.
+fn quoted(path: &Path) -> Result<String> {
+    let text = path.to_str().context("sandbox path is not UTF-8")?;
+    ensure!(
+        !text.contains(char::is_control),
+        "sandbox path has a control character: {text:?}"
+    );
+    Ok(serde_json::to_string(text)?)
+}
+
+fn literals(paths: &BTreeSet<PathBuf>) -> Result<String> {
+    paths
+        .iter()
+        .map(|path| Ok(format!(" (literal {})", quoted(path)?)))
+        .collect()
 }
 
 impl PinnedFiles {
@@ -763,6 +850,133 @@ impl<'a> Admission<'a> {
             extractor_version: self.identity.extractor_version.clone(),
             fact_source: FactSource::FSharpCompiler,
             confidence: u8::MAX,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_host_without_the_sandbox_is_refused() {
+        let present = std::env::current_exe().unwrap();
+        let present = present.to_str().unwrap();
+        require_guard("macos", "aarch64", present).unwrap();
+        for (system, architecture, sandbox) in [
+            ("linux", "aarch64", present),
+            ("macos", "x86_64", present),
+            ("macos", "aarch64", "/nonexistent/sandbox-exec"),
+        ] {
+            let error = require_guard(system, architecture, sandbox).unwrap_err();
+            assert!(
+                error.to_string().contains("needs the macOS sandbox"),
+                "{error}"
+            );
+        }
+    }
+
+    /// Every permission of the helper, so that a wider policy fails here.
+    #[test]
+    fn the_guard_allows_only_the_listed_paths() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path().canonicalize().unwrap();
+        let pinned = |directory: &str, files: &[&str]| {
+            let directory = root.join(directory);
+            for file in files {
+                let path = directory.join(file);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, "").unwrap();
+            }
+            PinnedFiles {
+                directory,
+                files: files
+                    .iter()
+                    .map(|file| ((*file).to_owned(), String::new()))
+                    .collect(),
+            }
+        };
+        std::fs::write(root.join("Core.dll"), "").unwrap();
+        let mut profile = FSharpProfile {
+            schema: String::new(),
+            target_framework: String::new(),
+            language_version: String::new(),
+            runtime_version: String::new(),
+            defines: Vec::new(),
+            sources: Vec::new(),
+            references: vec![Reference {
+                path: "Core.dll".into(),
+                physical: root.join("Core.dll"),
+                sha256: String::new(),
+            }],
+            runtime: pinned(
+                "net",
+                &["dotnet", "host/fxr/1/a", "shared/Microsoft.NETCore.App/1/b"],
+            ),
+            helper: pinned("helper", &["collect.dll"]),
+        };
+        let home = Path::new("/home \"x\"/state");
+        let below = |paths: &[&str]| -> BTreeSet<PathBuf> {
+            paths.iter().map(|path| root.join(path)).collect()
+        };
+        let mut metadata = below(&[
+            "net",
+            "net/host",
+            "net/host/fxr",
+            "net/host/fxr/1",
+            "net/shared",
+            "net/shared/Microsoft.NETCore.App",
+            "net/shared/Microsoft.NETCore.App/1",
+            "helper",
+        ]);
+        metadata.extend(root.ancestors().map(Path::to_owned));
+        metadata.insert("/home \"x\"".into());
+        let mut reads = below(&[
+            "Core.dll",
+            "helper",
+            "helper/collect.dll",
+            "net/dotnet",
+            "net/host/fxr",
+            "net/host/fxr/1/a",
+            "net/shared/Microsoft.NETCore.App",
+            "net/shared/Microsoft.NETCore.App/1/b",
+        ]);
+        reads.insert("/".into());
+        reads.insert("/System/Library/CoreServices/SystemVersion.plist".into());
+        let listed = |paths: &BTreeSet<PathBuf>| -> String {
+            paths.iter().fold(String::new(), |list, path| {
+                let path = path.to_str().unwrap().replace('"', "\\\"");
+                list + " (literal \"" + &path + "\")"
+            })
+        };
+        assert_eq!(
+            profile.guard(home).unwrap(),
+            [
+                "(version 1)(deny default)".to_owned(),
+                "(deny process-info*)(allow process-info* (target self))".to_owned(),
+                r#"(allow sysctl-read (sysctl-name "hw.memsize" "hw.ncpu" "hw.pagesize" "hw.pagesize_compat"))"#
+                    .to_owned(),
+                format!(
+                    "(allow process-exec (literal \"{}/net/dotnet\"))",
+                    root.display()
+                ),
+                format!("(allow file-read-metadata{})", listed(&metadata)),
+                format!("(allow file-read*{})", listed(&reads)),
+                r#"(allow file-read* file-write* (subpath "/home \"x\"/state"))"#.to_owned(),
+            ]
+            .concat()
+        );
+
+        let error = profile.guard(Path::new("/home/a\u{7}b")).unwrap_err();
+        assert!(error.to_string().contains("control character"), "{error}");
+
+        #[cfg(unix)]
+        {
+            let link = root.join("link.dll");
+            std::os::unix::fs::symlink(root.join("Core.dll"), &link).unwrap();
+            profile.references[0].physical = link;
+            let error = profile.guard(home).unwrap_err().to_string();
+            assert!(error.contains("through a link"), "{error}");
         }
     }
 }

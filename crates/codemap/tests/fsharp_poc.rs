@@ -8,8 +8,10 @@
 //! ```
 
 use std::collections::BTreeSet;
+use std::io::Write;
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
 use codemap::schema::{CallSiteCategory, EdgeKind, FactSource, Language, NodeKind, Snapshot};
@@ -67,22 +69,25 @@ fn repository(files: &[(&str, String)]) -> tempfile::TempDir {
 fn prepared() -> &'static FSharpProfile {
     static PROFILE: OnceLock<FSharpProfile> = OnceLock::new();
     PROFILE.get_or_init(|| {
-        let root = PathBuf::from(std::env::var_os("CODEMAP_FSHARP_DOTNET").expect(".NET root"));
         let helper = PathBuf::from(std::env::var_os("CODEMAP_FSHARP_HELPER").expect("helper"));
-        let script =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../toolchain/fsharp/profile.py");
-        let output = Command::new("python3")
-            .arg("-I")
-            .arg(script)
-            .args([root.as_os_str(), "10.0.402".as_ref(), "10.0.13".as_ref()])
-            .arg(helper)
-            .args(["10.0", ""])
-            .args(SOURCES)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{output:?}");
-        serde_json::from_slice(&output.stdout).unwrap()
+        profile_for(&helper)
     })
+}
+
+fn profile_for(helper: &Path) -> FSharpProfile {
+    let root = PathBuf::from(std::env::var_os("CODEMAP_FSHARP_DOTNET").expect(".NET root"));
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../toolchain/fsharp/profile.py");
+    let output = Command::new("python3")
+        .arg("-I")
+        .arg(script)
+        .args([root.as_os_str(), "10.0.402".as_ref(), "10.0.13".as_ref()])
+        .arg(helper)
+        .args(["10.0", ""])
+        .args(SOURCES)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    serde_json::from_slice(&output.stdout).unwrap()
 }
 
 fn options(root: &Path) -> ExtractOptions {
@@ -434,26 +439,136 @@ let around x = @one (assert (!one 1 > 0); x)
     }
 }
 
-#[test]
-#[ignore = "needs the prepared F# compiler"]
-fn the_helper_does_not_depend_on_where_it_is_built() {
-    let variable = |name| PathBuf::from(std::env::var_os(name).unwrap());
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../toolchain/fsharp");
+/// Builds `source` the way the helper is built, in a new directory.
+fn build_helper(source: &str) -> (tempfile::TempDir, PathBuf) {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let elsewhere = tempfile::tempdir().unwrap();
-    for name in ["Collect.fs", "prepare.sh"] {
-        std::fs::copy(source.join(name), elsewhere.path().join(name)).unwrap();
+    for (from, to) in [
+        (source, "Collect.fs"),
+        ("../../toolchain/fsharp/prepare.sh", "prepare.sh"),
+    ] {
+        std::fs::copy(manifest.join(from), elsewhere.path().join(to)).unwrap();
     }
     let status = Command::new("sh")
         .arg(elsewhere.path().join("prepare.sh"))
-        .arg(variable("CODEMAP_FSHARP_DOTNET"))
+        .arg(std::env::var_os("CODEMAP_FSHARP_DOTNET").unwrap())
         .args(["10.0.402", "10.0.13", "helper"])
         .current_dir(elsewhere.path())
         .status()
         .unwrap();
     assert!(status.success());
-    let built = std::fs::read(elsewhere.path().join("helper/collect.dll")).unwrap();
-    let given = std::fs::read(variable("CODEMAP_FSHARP_HELPER").join("collect.dll")).unwrap();
+    let helper = elsewhere.path().join("helper").canonicalize().unwrap();
+    (elsewhere, helper)
+}
+
+#[test]
+#[ignore = "needs the prepared F# compiler"]
+fn the_helper_does_not_depend_on_where_it_is_built() {
+    let (_directory, helper) = build_helper("../../toolchain/fsharp/Collect.fs");
+    let built = std::fs::read(helper.join("collect.dll")).unwrap();
+    let given = PathBuf::from(std::env::var_os("CODEMAP_FSHARP_HELPER").unwrap());
+    let given = std::fs::read(given.join("collect.dll")).unwrap();
     assert!(built == given, "the helper's bytes differ");
+}
+
+/// The probe takes the helper's place, so `extract_fsharp` starts it under the
+/// helper's own policy. The same bytes then run without the sandbox.
+#[test]
+#[ignore = "needs the prepared F# compiler"]
+fn the_guard_denies_what_the_same_program_can_do_without_it() {
+    let (_directory, helper) = build_helper("tests/fixtures/fsharp_guard/Probe.fs");
+    let mut profile = profile_for(&helper);
+    let dotnet = profile.runtime.directory.clone();
+    let unpinned = dotnet.join("LICENSE.txt");
+    assert!(unpinned.is_file() && !profile.runtime.files.contains_key("LICENSE.txt"));
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let outside = tempfile::tempdir().unwrap();
+    let outside = outside.path().canonicalize().unwrap();
+    let written = outside.join("written");
+    let pinned = helper.join("collect.runtimeconfig.json");
+    let repo = repository(&[
+        ("Plan.fs", "module Plan\n".to_owned()),
+        ("Unpinned.fs", "module Unpinned\n".to_owned()),
+    ]);
+    let private = repo.path().canonicalize().unwrap().join("Unpinned.fs");
+    let mut other = Command::new("/bin/sh")
+        .args(["-c", "read line", "synthetic-marker"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    let own = ["write inside".to_owned(), "read inside".to_owned()];
+    let forbidden = [
+        format!("connect {port}"),
+        "start /usr/bin/false".to_owned(),
+        format!("write {}", written.display()),
+        format!("read {}", private.display()),
+        format!("list {}", outside.display()),
+        format!("read {}", unpinned.display()),
+        format!("inspect {}", other.id()),
+        "become /usr/bin/true".to_owned(),
+    ];
+    let allowed = format!("read {}", pinned.display());
+    let plan = own
+        .iter()
+        .chain([&allowed])
+        .chain(&forbidden)
+        .fold(String::new(), |plan, line| plan + line + "\n");
+    let outcome = |lines: &[String], result: &str| -> String {
+        lines
+            .iter()
+            .fold(String::new(), |all, line| all + line + ": " + result + "\n")
+    };
+
+    std::fs::write(repo.path().join("Plan.fs"), &plan).unwrap();
+    profile.sources = vec!["Plan.fs".to_owned()];
+    let guarded = refusal(repo.path(), &profile);
+    let expected = outcome(&own, "done")
+        + &outcome(std::slice::from_ref(&allowed), "done")
+        + &outcome(&forbidden, "denied");
+    assert_eq!(guarded, format!("F# helper: {}", expected.trim_end()));
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    assert!(!written.exists());
+
+    let home = tempfile::tempdir().unwrap();
+    let mut child = Command::new(dotnet.join("dotnet"))
+        .arg("exec")
+        .arg(helper.join("collect.dll"))
+        .current_dir(home.path())
+        .env_clear()
+        .env("HOME", home.path())
+        .env("TMPDIR", home.path())
+        .env("DOTNET_EnableDiagnostics", "0")
+        .env("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1")
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let request = serde_json::json!({"sources": [{"text": plan}]}).to_string();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(request.as_bytes())
+        .unwrap();
+    let open = child.wait_with_output().unwrap();
+    // The probe itself always exits with 1: status 0 is that of /usr/bin/true.
+    assert!(open.status.success(), "{open:?}");
+    let (_, before) = forbidden.split_last().unwrap();
+    assert_eq!(
+        String::from_utf8(open.stderr).unwrap(),
+        outcome(&own, "done") + &outcome(&[allowed], "done") + &outcome(before, "done")
+    );
+    drop(other.stdin.take());
+    other.wait().unwrap();
+    listener.accept().unwrap();
+    assert_eq!(std::fs::read_to_string(&written).unwrap(), "written");
 }
 
 /// The syntax walk reads the branches that were type-checked.

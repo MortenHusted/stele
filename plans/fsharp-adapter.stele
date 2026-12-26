@@ -115,7 +115,7 @@ plan fsharp_adapter {
   }
   decision compiler_runs_guarded {
     governs: [fsharp_project_is_prepared]
-    text: "The helper runs under an operating-system guard on macOS arm64: no network, no other program, no write outside its own directory, and file contents readable only from the pinned inputs and the system libraries. The Python adapter's guard already restricts reads this way. A reviewer ran the helper on the corpus with reads limited to the whole .NET directory, the helper and the system libraries, and got the same bytes. Limiting reads to the pinned files, and that each forbidden action is denied, are still untested. A host without the guard refuses."
+    text: "The helper runs under an operating-system guard on macOS arm64: no network, no other program, no write outside its own directory, and file contents readable only from the pinned inputs, its own directory and the file that holds the macOS version. The Python adapter's guard already restricts reads this way. The policy denies by default, denies information about other processes by name because macOS gives their arguments otherwise, and lists what the helper needs. The corpus gives the same bytes under it. Metadata of the directories above the pinned files, four hardware values and whether a path exists stay visible, and so do a few facts that no rule covers, which benchmarks/fsharp/README.md lists. The system libraries need no read rule, since macOS maps them from its shared cache. A host without the guard refuses."
     rejected: "The guard the JS/TS compiler uses, unchanged: it does not restrict reads. The helper's own sealed file system as the only boundary: it runs in the process it is meant to confine."
   }
   decision nothing_ships_unguarded {
@@ -185,12 +185,15 @@ plan fsharp_adapter {
       "crates/codemap/src/cli.rs",
       "crates/codemap/src/readiness.rs",
       "crates/codemap/tests/fsharp_poc.rs",
+      "crates/codemap/tests/fixtures/fsharp_guard/Probe.fs",
+      "benchmarks/fsharp/README.md",
+      "publication/files.json",
       "AGENTS.md",
       "README.md",
       "toolchain/fsharp/prepare.sh",
       "toolchain/fsharp/profile.py",
     ]
-    text: "Run the helper under the guard, mark F# experimental in the places above and in AGENTS.md if the owner allows that, then open the first pull request. Done when one probe, run under the exact policy the helper gets, attempts a TCP connection to a local listener, starting /usr/bin/false, a write outside its directory, reading an unpinned file in the repository, and reading an unpinned file inside the .NET directory. Each attempt must fail with permission denied under the guard and succeed in the same probe without it, and a write inside its own directory must succeed under it. The readable system paths are listed by name in the policy and in the test. A host without the guard refuses before the helper starts. The test the_public_corpus_scores_as_recorded passes with no expected value changed."
+    text: "Run the helper under the guard, mark F# experimental in the places above and in AGENTS.md if the owner allows that, then open the first pull request. Done when one probe, run under the exact policy the helper gets, attempts a TCP connection to a local listener, starting /usr/bin/false, a write outside its directory, reading an unpinned file in the repository, reading an unpinned file inside the .NET directory, and reading the arguments of another process. Each attempt must fail with permission denied under the guard and succeed in the same probe without it, and a write inside its own directory must succeed under it. The readable system paths are listed by name in the policy and in the test. A host without the guard refuses before the helper starts. The test the_public_corpus_scores_as_recorded passes with no expected value changed."
   }
   change name_the_withheld_uses {
     after: [guard_the_compiler, label_the_second_corpus]
