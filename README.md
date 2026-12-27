@@ -47,6 +47,12 @@ call regime has its own prepared-environment and admission boundary. See the
 [Python](toolchain/python/README.md) toolchain guides for configuration and
 unsupported shapes.
 
+F# is experimental and not an accepted language. It reads one prepared project
+with an installed .NET SDK, on macOS arm64 and Linux arm64 only, and emits calls
+between module functions. Types and members are not nodes yet, so a missing
+caller does not mean there is none. See the
+[F# corpus and limits](benchmarks/fsharp/README.md).
+
 - versioned snapshot (`codemap.snapshot.v10`; regenerate older snapshots for this reader) with a declared source
   `language`, deterministic identity, and canonical byte-stable serialization
   in both syntax and semantic modes. `snapshot_id` is the SHA-256 of that

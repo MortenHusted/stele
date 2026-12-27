@@ -140,7 +140,7 @@ fn syntax_readiness(language: Language) -> ReadinessState {
             reason: "requires `--python-parser <file>` or `--python-native <file>` with `--language python`".into(),
         },
         Language::FSharp => ReadinessState::NeedsProfile {
-            reason: "requires `--fsharp-profile <file>` with `--language fsharp --calls required`".into(),
+            reason: "experimental; requires `--fsharp-profile <file>` with `--language fsharp --calls required`".into(),
         },
     }
 }
@@ -161,7 +161,7 @@ fn probe_resolver(language: Language, repo_root: &Path) -> ResolverStatus {
             reason: "requires `--python-parser <file>` or `--python-native <file>` with `--language python`".into(),
         },
         Language::FSharp => ResolverStatus::NeedsProfile {
-            reason: "requires `--fsharp-profile <file>` with `--language fsharp --calls required`".into(),
+            reason: "experimental; requires `--fsharp-profile <file>` with `--language fsharp --calls required`".into(),
         },
     }
 }
