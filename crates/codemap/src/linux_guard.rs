@@ -10,6 +10,9 @@ use crate::linux_runtime::{AnonymousExecutePolicy, CapturedLinuxRuntime, LinuxRu
 use anyhow::{Result, bail};
 
 pub const LINUX_GUARD_POLICY: &str = "linux-landlock3-seccomp-allowlist-deny-anonymous/2";
+/// The .NET runtime writes the code it compiles into anonymous memory and runs
+/// it there. This policy allows that and is otherwise the one above.
+pub const LINUX_JIT_GUARD_POLICY: &str = "linux-landlock3-seccomp-allowlist-jit/1";
 const READ_FILE: u64 = 1 << 2;
 const READ_DIR: u64 = 1 << 3;
 const EXECUTE: u64 = 1;
@@ -41,6 +44,14 @@ pub struct LinuxGuard {
     ruleset: File,
     filters: Vec<libc::sock_filter>,
     pid_slots: Vec<usize>,
+    mode: Mode,
+    caller: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    DenyAnonymousExecute,
+    Jit,
 }
 
 impl LinuxGuard {
@@ -54,41 +65,7 @@ impl LinuxGuard {
             bail!("Linux anonymous-execution guard extension is not accepted");
         }
         runtime.verify_unchanged()?;
-        // SAFETY: identity queries have no pointer arguments or side effects.
-        if unsafe { libc::geteuid() } == 0 {
-            bail!("Linux guarded queries require an ordinary identity");
-        }
-        let metadata = fs::symlink_metadata(state)?;
-        if !metadata.is_dir()
-            || fs::canonicalize(state)? != state
-            || metadata.mode() & 0o077 != 0
-            || metadata.uid() != unsafe { libc::geteuid() }
-            || fs::read_dir(state)?.next().is_some()
-        {
-            bail!("Linux guard requires a fresh owned private state directory");
-        }
-        // SAFETY: ABI query uses no userspace buffer and zero size.
-        let abi = unsafe { libc::syscall(libc::SYS_landlock_create_ruleset, 0, 0, 1) };
-        if abi < 3 {
-            bail!("Linux guard requires Landlock ABI 3 or newer");
-        }
-        let attributes = Ruleset {
-            handled_access_fs: HANDLED,
-        };
-        // SAFETY: initialized structure, exact size and flags zero.
-        let descriptor = unsafe {
-            libc::syscall(
-                libc::SYS_landlock_create_ruleset,
-                &raw const attributes,
-                std::mem::size_of::<Ruleset>(),
-                0,
-            )
-        };
-        if descriptor < 0 {
-            return Err(std::io::Error::last_os_error().into());
-        }
-        // SAFETY: syscall returned a fresh owned descriptor.
-        let ruleset = unsafe { File::from_raw_fd(i32::try_from(descriptor)?) };
+        let ruleset = open_ruleset(state)?;
         for (name, pin) in &runtime.manifest.files {
             if pin.path.starts_with(state) {
                 bail!("runtime files cannot be private writable state");
@@ -111,6 +88,43 @@ impl LinuxGuard {
                 READ_FILE | if execute { EXECUTE } else { 0 },
             )?;
         }
+        let guard = Self::finish(
+            ruleset,
+            reads,
+            directories,
+            state,
+            Mode::DenyAnonymousExecute,
+        )?;
+        runtime.verify_unchanged()?;
+        Ok(guard)
+    }
+
+    /// The guard of a program that compiles code while it runs. `executables`
+    /// are the program and its loader; the caller has verified every file.
+    pub fn prepare_jit(
+        executables: &[PathBuf],
+        reads: &[PathBuf],
+        directories: &[PathBuf],
+        state: &Path,
+    ) -> Result<Self> {
+        let ruleset = open_ruleset(state)?;
+        for path in executables {
+            if path.starts_with(state) {
+                bail!("executables cannot be private writable state");
+            }
+            add_rule(&ruleset, &path_handle(path, false)?, READ_FILE | EXECUTE)?;
+        }
+        add_rule(&ruleset, &random_device()?, READ_FILE)?;
+        Self::finish(ruleset, reads, directories, state, Mode::Jit)
+    }
+
+    fn finish(
+        ruleset: File,
+        reads: &[PathBuf],
+        directories: &[PathBuf],
+        state: &Path,
+        mode: Mode,
+    ) -> Result<Self> {
         for path in reads {
             if path.starts_with(state) {
                 bail!("read inputs cannot be private writable state");
@@ -121,13 +135,21 @@ impl LinuxGuard {
             add_rule(&ruleset, &path_handle(path, true)?, READ_DIR)?;
         }
         add_rule(&ruleset, &path_handle(state, true)?, PRIVATE)?;
-        runtime.verify_unchanged()?;
-        let (filters, pid_slots) = syscall_filter()?;
+        let (filters, pid_slots) = syscall_filter(mode)?;
         Ok(Self {
             ruleset,
             filters,
             pid_slots,
+            mode,
+            caller: std::process::id(),
         })
+    }
+
+    pub(crate) const fn policy(&self) -> &'static str {
+        match self.mode {
+            Mode::DenyAnonymousExecute => LINUX_GUARD_POLICY,
+            Mode::Jit => LINUX_JIT_GUARD_POLICY,
+        }
     }
 
     pub(crate) fn enforce(&mut self) -> std::io::Result<()> {
@@ -155,6 +177,10 @@ impl LinuxGuard {
             }
             if capabilities.iter().any(|value| *value != 0) {
                 return Err(std::io::Error::from_raw_os_error(libc::EPERM));
+            }
+            if self.mode == Mode::Jit {
+                self.end_with_caller()?;
+                self.allow_own_maps()?;
             }
             if libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0
                 || libc::syscall(
@@ -185,6 +211,105 @@ impl LinuxGuard {
         }
         Ok(())
     }
+
+    /// The child has a process group of its own, so an interrupt at the terminal
+    /// does not reach it. The kernel kills it when the thread that started it
+    /// ends, which must therefore wait for it.
+    fn end_with_caller(&self) -> std::io::Result<()> {
+        // SAFETY: both calls take plain numbers and are async-signal-safe.
+        unsafe {
+            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            // The caller may have ended before the line above.
+            if u32::try_from(libc::getppid()) != Ok(self.caller) {
+                return Err(std::io::Error::from_raw_os_error(libc::EPERM));
+            }
+        }
+        Ok(())
+    }
+
+    /// The runtime reads its own memory map, whose path exists only once the
+    /// child does. Runs in the child, before the restrictions.
+    fn allow_own_maps(&self) -> std::io::Result<()> {
+        // SAFETY: constant path and initialized stack storage; both calls are
+        // async-signal-safe, and the descriptor closes at exec.
+        unsafe {
+            let maps = libc::open(
+                c"/proc/self/maps".as_ptr(),
+                libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            );
+            if maps < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            let rule = PathRule {
+                allowed_access: READ_FILE,
+                parent_fd: maps,
+            };
+            if libc::syscall(
+                libc::SYS_landlock_add_rule,
+                self.ruleset.as_raw_fd(),
+                1,
+                &raw const rule,
+                0,
+            ) != 0
+            {
+                return Err(std::io::Error::last_os_error());
+            }
+        }
+        Ok(())
+    }
+}
+
+fn open_ruleset(state: &Path) -> Result<File> {
+    // SAFETY: identity queries have no pointer arguments or side effects.
+    if unsafe { libc::geteuid() } == 0 {
+        bail!("Linux guarded queries require an ordinary identity");
+    }
+    let metadata = fs::symlink_metadata(state)?;
+    if !metadata.is_dir()
+        || fs::canonicalize(state)? != state
+        || metadata.mode() & 0o077 != 0
+        || metadata.uid() != unsafe { libc::geteuid() }
+        || fs::read_dir(state)?.next().is_some()
+    {
+        bail!("Linux guard requires a fresh owned private state directory");
+    }
+    // SAFETY: ABI query uses no userspace buffer and zero size.
+    let abi = unsafe { libc::syscall(libc::SYS_landlock_create_ruleset, 0, 0, 1) };
+    if abi < 3 {
+        bail!("Linux guard requires Landlock ABI 3 or newer");
+    }
+    let attributes = Ruleset {
+        handled_access_fs: HANDLED,
+    };
+    // SAFETY: initialized structure, exact size and flags zero.
+    let descriptor = unsafe {
+        libc::syscall(
+            libc::SYS_landlock_create_ruleset,
+            &raw const attributes,
+            std::mem::size_of::<Ruleset>(),
+            0,
+        )
+    };
+    if descriptor < 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    // SAFETY: syscall returned a fresh owned descriptor.
+    Ok(unsafe { File::from_raw_fd(i32::try_from(descriptor)?) })
+}
+
+/// The kernel's random source, by its device number and not by its name.
+fn random_device() -> Result<File> {
+    let handle = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open("/dev/urandom")?;
+    let metadata = handle.metadata()?;
+    if metadata.mode() & libc::S_IFMT != libc::S_IFCHR || metadata.rdev() != libc::makedev(1, 9) {
+        bail!("/dev/urandom is not the kernel's random device");
+    }
+    Ok(handle)
 }
 
 fn path_handle(path: &Path, directory: bool) -> Result<File> {
@@ -348,7 +473,7 @@ fn append_case(
     Ok(())
 }
 
-fn syscall_filter() -> Result<(Vec<libc::sock_filter>, Vec<usize>)> {
+fn syscall_filter(mode: Mode) -> Result<(Vec<libc::sock_filter>, Vec<usize>)> {
     let architecture = if cfg!(target_arch = "x86_64") {
         0xc000_003e
     } else if cfg!(target_arch = "aarch64") {
@@ -366,7 +491,10 @@ fn syscall_filter() -> Result<(Vec<libc::sock_filter>, Vec<usize>)> {
     ];
     let pid_slots = process_filter(&mut filters)?;
     descriptor_filter(&mut filters)?;
-    memory_filter(&mut filters)?;
+    match mode {
+        Mode::DenyAnonymousExecute => memory_filter(&mut filters)?,
+        Mode::Jit => jit_filter(&mut filters)?,
+    }
     append_case(
         &mut filters,
         libc::SYS_prctl,
@@ -486,6 +614,31 @@ fn descriptor_filter(filters: &mut Vec<libc::sock_filter>) -> Result<()> {
     append_case(filters, libc::SYS_fcntl, &body)
 }
 
+/// What the .NET runtime needs beyond the shared list: executable memory it
+/// writes itself, the barrier it patches code behind, and its own affinity.
+/// Without `set_tid_address` the C library does not know the main thread's
+/// number, and the runtime aborts when it interrupts that thread.
+fn jit_filter(filters: &mut Vec<libc::sock_filter>) -> Result<()> {
+    for number in [
+        libc::SYS_mmap,
+        libc::SYS_mprotect,
+        libc::SYS_membarrier,
+        libc::SYS_set_tid_address,
+    ] {
+        append_case(filters, number, &[instruction(0x06, 0, 0, ALLOW)])?;
+    }
+    append_case(
+        filters,
+        libc::SYS_sched_setaffinity,
+        &[
+            instruction(0x20, 0, 0, 16),
+            instruction(0x15, 1, 0, 0),
+            instruction(0x06, 0, 0, DENY),
+            instruction(0x06, 0, 0, ALLOW),
+        ],
+    )
+}
+
 fn memory_filter(filters: &mut Vec<libc::sock_filter>) -> Result<()> {
     // Executable protection cannot be restored after writing private code.
     append_case(
@@ -512,4 +665,44 @@ fn memory_filter(filters: &mut Vec<libc::sock_filter>) -> Result<()> {
         ],
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::schema::sha256_hex;
+
+    fn program(mode: Mode) -> String {
+        let (filters, _) = syscall_filter(mode).unwrap();
+        let bytes: Vec<u8> = filters
+            .iter()
+            .flat_map(|filter| {
+                let [low, high] = filter.code.to_le_bytes();
+                let [a, b, c, d] = filter.k.to_le_bytes();
+                [low, high, filter.jt, filter.jf, a, b, c, d]
+            })
+            .collect();
+        sha256_hex(&bytes)
+    }
+
+    /// C++ and JS/TS run under this program. The arm64 digest was taken before
+    /// the second mode existed, so a change made for F# fails here.
+    #[test]
+    fn the_first_mode_installs_its_reviewed_program() {
+        let reviewed = if cfg!(target_arch = "x86_64") {
+            "4c7237a861c0e1ac4a8dd1d2c4b259549de51fa0daeea6e497a9010997db3ecf"
+        } else {
+            "24bcf3b14af75d3f20631055d87e0c3aee5ef5cd5b0b4a27e64fb5073f4de744"
+        };
+        assert_eq!(program(Mode::DenyAnonymousExecute), reviewed);
+    }
+
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn the_jit_mode_installs_its_reviewed_program() {
+        assert_eq!(
+            program(Mode::Jit),
+            "7ef7e197b276ed76d793840de52bd50f742d2c6ee7e77faf56aa1800392f8b55"
+        );
+    }
 }

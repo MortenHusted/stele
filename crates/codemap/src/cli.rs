@@ -85,6 +85,9 @@ pub enum Command {
         /// Captured Python parser/native configuration and explicit compilation selection.
         #[arg(long, conflicts_with_all = ["python_parser", "cpp_profile", "js_ts_project", "js_ts_environment"])]
         python_native: Option<PathBuf>,
+        /// Prepared F# project profile JSON (experimental).
+        #[arg(long, conflicts_with_all = ["python_native", "python_parser", "cpp_profile", "js_ts_project", "js_ts_environment"])]
+        fsharp_profile: Option<PathBuf>,
         /// Add per-callable cyclomatic complexity and line counts and
         /// per-file line classes; clone groups for Rust, PHP, and Go.
         /// Changes the snapshot id; the default output is untouched.
@@ -372,6 +375,8 @@ pub enum LanguageArg {
     Cpp,
     JsTs,
     Python,
+    #[value(name = "fsharp")]
+    FSharp,
 }
 
 /// Which commits a history walk extracts.
@@ -405,6 +410,7 @@ impl From<LanguageArg> for crate::schema::Language {
             LanguageArg::Cpp => Self::Cpp,
             LanguageArg::JsTs => Self::JsTs,
             LanguageArg::Python => Self::Python,
+            LanguageArg::FSharp => Self::FSharp,
         }
     }
 }
@@ -545,6 +551,7 @@ fn run(cli: Cli) -> Result<()> {
             js_ts_environment,
             python_parser,
             python_native,
+            fsharp_profile,
             measures,
             twins,
             progress,
@@ -602,6 +609,13 @@ fn run(cli: Cli) -> Result<()> {
                 } else {
                     crate::extract_js_ts(&opts, &project, &config)?
                 }
+            } else if let Some(profile) = fsharp_profile {
+                let profile = serde_json::from_slice(
+                    &std::fs::read(&profile)
+                        .with_context(|| format!("read F# profile {}", profile.display()))?,
+                )
+                .context("parse F# profile")?;
+                crate::extract_fsharp(&opts, dirty, &profile)?
             } else if let Some(config) = python_native {
                 extract_python_native_cli(&opts, dirty, &config)?
             } else if opts.language == crate::schema::Language::Python || python_parser.is_some() {

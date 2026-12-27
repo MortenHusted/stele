@@ -14,8 +14,9 @@ use crate::rust_settings::{RepositoryTrust, RustWorkspace};
 use crate::schema::{Language, measures_policy};
 use crate::{git, go_lsp, js_ts_inventory, php_lsp, ruby_lsp, rust_analyzer};
 
-const ALL_LANGUAGES: [Language; 7] = [
+const ALL_LANGUAGES: [Language; 8] = [
     Language::Cpp,
+    Language::FSharp,
     Language::Go,
     Language::JsTs,
     Language::Php,
@@ -138,6 +139,9 @@ fn syntax_readiness(language: Language) -> ReadinessState {
         Language::Python => ReadinessState::NeedsProfile {
             reason: "requires `--python-parser <file>` or `--python-native <file>` with `--language python`".into(),
         },
+        Language::FSharp => ReadinessState::NeedsProfile {
+            reason: "experimental; requires `--fsharp-profile <file>` with `--language fsharp --calls required`".into(),
+        },
     }
 }
 
@@ -155,6 +159,9 @@ fn probe_resolver(language: Language, repo_root: &Path) -> ResolverStatus {
         },
         Language::Python => ResolverStatus::NeedsProfile {
             reason: "requires `--python-parser <file>` or `--python-native <file>` with `--language python`".into(),
+        },
+        Language::FSharp => ResolverStatus::NeedsProfile {
+            reason: "experimental; requires `--fsharp-profile <file>` with `--language fsharp --calls required`".into(),
         },
     }
 }

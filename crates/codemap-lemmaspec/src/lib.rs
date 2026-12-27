@@ -240,8 +240,10 @@ impl std::str::FromStr for Checker {
 /// completeness policy. Refuse those conclusions until their coverage
 /// contracts can justify them. Positive paths are a separate consumer.
 fn refuse_absence_checks_without_coverage(language: Language, checker: Checker) -> Result<()> {
-    if matches!(language, Language::Cpp | Language::JsTs | Language::Python)
-        && matches!(checker, Checker::Architecture | Checker::Symbols)
+    if matches!(
+        language,
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp
+    ) && matches!(checker, Checker::Architecture | Checker::Symbols)
     {
         bail!(
             "the {} checker concludes from absence, and {} snapshots have no coverage contract yet",

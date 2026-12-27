@@ -358,8 +358,8 @@ pub fn tracked_files_at(
     if language == Language::JsTs {
         crate::js_ts_inventory::filter(repo_root, Some(commitish), &mut files)?;
     }
-    if language == Language::Python {
-        require_regular_sources(repo_root, Some(commitish), &files, "Python")?;
+    if let Some(label) = regular_source_label(language) {
+        require_regular_sources(repo_root, Some(commitish), &files, label)?;
     }
     files.sort();
     files.dedup();
@@ -534,8 +534,8 @@ pub fn tracked_files(repo_root: &Path, language: Language) -> Result<Vec<String>
     if language == Language::JsTs {
         crate::js_ts_inventory::filter(repo_root, Some("HEAD"), &mut files)?;
     }
-    if language == Language::Python {
-        require_regular_sources(repo_root, Some("HEAD"), &files, "Python")?;
+    if let Some(label) = regular_source_label(language) {
+        require_regular_sources(repo_root, Some("HEAD"), &files, label)?;
     }
     files.sort();
     files.dedup();
@@ -563,22 +563,34 @@ pub fn worktree_files(repo_root: &Path, language: Language) -> Result<Vec<String
         .filter(|rel| !outside_source_tree(language, rel))
         .filter(|rel| {
             repo_root.join(rel).is_file()
-                || (matches!(language, Language::JsTs | Language::Python)
-                    && repo_root.join(rel).is_symlink())
+                || (matches!(
+                    language,
+                    Language::JsTs | Language::Python | Language::FSharp
+                ) && repo_root.join(rel).is_symlink())
         })
         .collect();
     if language == Language::JsTs {
         crate::js_ts_inventory::filter(repo_root, None, &mut files)?;
     }
-    if language == Language::Python {
-        require_regular_sources(repo_root, None, &files, "Python")?;
+    if let Some(label) = regular_source_label(language) {
+        require_regular_sources(repo_root, None, &files, label)?;
     }
     files.sort();
     files.dedup();
     Ok(files)
 }
 
-/// Python source identity requires regular blobs or unlinked working files.
+/// Languages whose compiler evidence is bound to source bytes, so a linked
+/// source is refused.
+const fn regular_source_label(language: Language) -> Option<&'static str> {
+    match language {
+        Language::Python => Some("Python"),
+        Language::FSharp => Some("F#"),
+        _ => None,
+    }
+}
+
+/// Source identity requires regular blobs or unlinked working files.
 pub fn require_regular_sources(
     root: &Path,
     commit: Option<&str>,
@@ -708,6 +720,7 @@ pub const fn source_globs(language: Language) -> &'static [&'static str] {
         Language::Php => &["*.php"],
         Language::Go => &["*.go"],
         Language::Python => &["*.py"],
+        Language::FSharp => &["*.fs", "*.fsi", "*.fsx"],
         Language::JsTs => &[
             crate::js_ts_inventory::POLICY_PATH,
             ":(icase)*.js",
@@ -752,6 +765,7 @@ pub fn is_source_path(language: Language, rel_path: &str) -> bool {
         Language::Php => ext.eq_ignore_ascii_case("php"),
         Language::Go => ext.eq_ignore_ascii_case("go"),
         Language::Python => ext == "py",
+        Language::FSharp => matches!(ext, "fs" | "fsi" | "fsx"),
         Language::JsTs => ["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"]
             .iter()
             .any(|candidate| ext.eq_ignore_ascii_case(candidate)),
@@ -805,7 +819,12 @@ pub fn outside_source_tree(language: Language, rel_path: &str) -> bool {
                 .any(|segment| segment == "vendor" || segment == "testdata")
         }),
         Language::JsTs => crate::js_ts_inventory::dependency_path(rel_path),
-        Language::Rust | Language::Ruby | Language::Php | Language::Cpp | Language::Python => false,
+        Language::Rust
+        | Language::Ruby
+        | Language::Php
+        | Language::Cpp
+        | Language::Python
+        | Language::FSharp => false,
     }
 }
 

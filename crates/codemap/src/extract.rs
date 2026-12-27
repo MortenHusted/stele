@@ -39,6 +39,8 @@ use crate::schema::{
 };
 use crate::twins;
 
+const FSHARP_NEEDS_PROFILE: &str = "F# extraction needs an explicit --fsharp-profile with --calls required, on the checked-out tree";
+
 type RustTypeTargets = BTreeMap<String, BTreeMap<usize, (String, NodeKind)>>;
 
 /// Extraction options. Kept minimal: the user must not configure language
@@ -561,6 +563,7 @@ pub fn build_snapshot(
             Language::Cpp => ToolVersions::syntax_cpp(),
             Language::JsTs => ToolVersions::syntax_js_ts(),
             Language::Python => ToolVersions::syntax_python(),
+            Language::FSharp => bail!(FSHARP_NEEDS_PROFILE),
         },
         _ => unreachable!("one language per extraction"),
     };
@@ -647,6 +650,7 @@ pub fn build_snapshot(
             Language::Python => {
                 bail!("Python extraction requires an explicit captured parser configuration")
             }
+            Language::FSharp => bail!(FSHARP_NEEDS_PROFILE),
             Language::Rust => {
                 let raw = rust_syntax::extract_file(rel_path, bytes)
                     .with_context(|| format!("extraction failed for {rel_path}"))?;
@@ -1076,6 +1080,7 @@ pub fn build_snapshot(
     if calls_required {
         match state.language {
             Language::Python => bail!("Python calls require an explicit captured native profile"),
+            Language::FSharp => bail!(FSHARP_NEEDS_PROFILE),
             Language::Rust => resolve_calls_semantic(
                 state,
                 rust_workspace

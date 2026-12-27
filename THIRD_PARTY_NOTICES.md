@@ -48,6 +48,14 @@ complete application sources are obtained separately. Upstream notices are
 retained as `LICENSE.ripgrep`, `LICENSE.mastodon`, `LICENSE.fizzy` and
 `LICENSE.double-conversion` beside the descriptors.
 
+## FsToolkit.ErrorHandling benchmark labels
+
+The candidate F# corpus under `benchmarks/fsharp/` records names, source
+locations and hashes from
+[demystifyfp/FsToolkit.ErrorHandling](https://github.com/demystifyfp/FsToolkit.ErrorHandling/tree/d01168389716a1f4071a337be41c1cb698c14def).
+Its source is obtained separately. Its MIT notice is preserved in
+`benchmarks/fsharp/LICENSE.fstoolkit`.
+
 ## Blade parser and Laravel framework metadata
 
 The PHP adapter includes generated parser/scanner sources from

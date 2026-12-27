@@ -43,7 +43,9 @@ fn expected_for(language: Language) -> Expected {
         Language::Php => include_str!("fixtures/clones/php/expected.json"),
         Language::Go => include_str!("fixtures/clones/go/expected.json"),
         Language::Ruby => include_str!("fixtures/clones/ruby/expected.json"),
-        Language::Cpp | Language::JsTs | Language::Python => panic!("cpp has no clone oracle"),
+        Language::Cpp | Language::JsTs | Language::Python | Language::FSharp => {
+            panic!("cpp has no clone oracle")
+        }
     };
     serde_json::from_str(text).expect("parse the hand-derived clone oracle")
 }
