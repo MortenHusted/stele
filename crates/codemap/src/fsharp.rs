@@ -329,7 +329,7 @@ impl FSharpProfile {
         let ordered: Vec<_> = self
             .sources
             .iter()
-            .map(|path| json!({"path": path, "text": sources[path.as_str()].text}))
+            .map(|path| json!({"path": path, "text": sources[path.as_str()].compiled()}))
             .collect();
         let request = serde_json::to_vec(&json!({
             "schema": "fsharp-collect/1",
@@ -528,6 +528,8 @@ fn run_bounded(command: &mut Command, request: Vec<u8>) -> Result<Vec<u8>> {
 /// One source file whose compiler positions map to exact bytes.
 struct Source<'a> {
     text: &'a str,
+    /// Bytes of the byte order mark, which the compiler does not count.
+    mark: usize,
     line_starts: Vec<usize>,
 }
 
@@ -535,15 +537,16 @@ impl<'a> Source<'a> {
     fn read(path: &str, bytes: &'a [u8]) -> Result<Self> {
         let text =
             std::str::from_utf8(bytes).with_context(|| format!("{path} is not UTF-8 text"))?;
+        let mark = text.len() - text.trim_start_matches('\u{feff}').len();
         ensure!(
-            !text.starts_with('\u{feff}'),
-            "{path} starts with a byte order mark, which shifts compiler positions"
+            mark <= '\u{feff}'.len_utf8(),
+            "{path} starts with two byte order marks"
         );
         ensure!(
             !text.replace("\r\n", "\n").contains('\r'),
             "{path} has a bare carriage return, which shifts compiler positions"
         );
-        for line in text.lines() {
+        for line in text[mark..].lines() {
             let directive = line.trim_start().strip_prefix('#').map(str::trim_start);
             ensure!(
                 !directive.is_some_and(|rest| {
@@ -559,21 +562,31 @@ impl<'a> Source<'a> {
         let line_starts = std::iter::once(0)
             .chain(text.match_indices('\n').map(|(index, _)| index + 1))
             .collect();
-        Ok(Self { text, line_starts })
+        Ok(Self {
+            text,
+            mark,
+            line_starts,
+        })
     }
 
-    /// The byte offset and byte column of a compiler position.
+    /// What the compiler reads: the file without its byte order mark.
+    fn compiled(&self) -> &'a str {
+        &self.text[self.mark..]
+    }
+
+    /// The byte offset and byte column in the file of a compiler position.
     fn offset(&self, line: usize, column: usize) -> Option<(usize, usize)> {
         let start = *self.line_starts.get(line.checked_sub(1)?)?;
-        let line = self.text[start..].split('\n').next()?;
+        let mark = if start == 0 { self.mark } else { 0 };
+        let line = self.text[start + mark..].split('\n').next()?;
         let mut units = 0;
         for (bytes, character) in line.char_indices() {
             if units >= column {
-                return (units == column).then_some((start + bytes, bytes));
+                return (units == column).then_some((start + mark + bytes, mark + bytes));
             }
             units += character.len_utf16();
         }
-        (units == column).then_some((start + line.len(), line.len()))
+        (units == column).then_some((start + mark + line.len(), mark + line.len()))
     }
 }
 

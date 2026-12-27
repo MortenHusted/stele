@@ -633,6 +633,37 @@ let help = \"\"\"
     assert_eq!(unions, 2);
 }
 
+/// Visual Studio writes the mark. The compiler skips it, and every span still
+/// names the bytes of the file.
+#[test]
+#[ignore = "needs the prepared F# compiler"]
+fn a_byte_order_mark_moves_offsets_and_nothing_else() {
+    let text = "module Edge\nlet f x = x + 1\nlet g () = f 1\n";
+    let marked = format!("\u{feff}{text}");
+    let spans = |text: &str| {
+        let snapshot = extract_text(text, &[]).unwrap();
+        assert_eq!(calls(&snapshot), ["g -> f".to_owned()].into());
+        let nodes = snapshot
+            .nodes
+            .iter()
+            .filter(|node| node.kind != NodeKind::File)
+            .map(|node| node.provenance.span);
+        let edges = snapshot.edges.iter().map(|edge| edge.provenance.span);
+        let sites = snapshot.call_sites.iter().map(|site| site.span);
+        nodes.chain(edges).chain(sites).collect::<Vec<_>>()
+    };
+    let (plain, shifted) = (spans(text), spans(&marked));
+    assert_eq!(plain.len(), shifted.len());
+    for (before, after) in plain.iter().zip(&shifted) {
+        let (from, to) = (before.start_byte, before.end_byte);
+        assert_eq!(marked[after.start_byte..after.end_byte], text[from..to]);
+        assert_eq!(after.start_byte, from + 3);
+        assert_eq!(before.start_line, after.start_line);
+        let moved = u32::from(before.start_line == 1) * 3;
+        assert_eq!(after.start_col, before.start_col + moved);
+    }
+}
+
 #[test]
 #[ignore = "needs the prepared F# compiler"]
 fn incomplete_or_changed_inputs_are_refused() {
@@ -687,7 +718,10 @@ fn incomplete_or_changed_inputs_are_refused() {
     let program = root.join("src/Program.fs");
     let original = std::fs::read_to_string(&program).unwrap();
     for (text, reason) in [
-        (format!("\u{feff}{original}"), "byte order mark"),
+        (
+            format!("\u{feff}\u{feff}{original}"),
+            "two byte order marks",
+        ),
         (
             original.replace("let direct", "#line 1 \"Other.fs\"\nlet direct"),
             "#line directive",
