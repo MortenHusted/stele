@@ -9,6 +9,14 @@ import json
 import sys
 from pathlib import Path
 
+# What the .NET runtime loads from an arm64 Debian or Ubuntu system.
+LINUX_LOADER = "/lib/ld-linux-aarch64.so.1"
+LINUX_DIRECTORY = "/lib/aarch64-linux-gnu"
+LINUX_LIBRARIES = [
+    "libc.so.6", "libcrypto.so.3", "libdl.so.2", "libgcc_s.so.1", "libm.so.6",
+    "libpthread.so.0", "librt.so.1", "libssl.so.3", "libstdc++.so.6",
+]
+
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -43,6 +51,9 @@ def main():
         "runtime": pinned(root, loaded),
         "helper": pinned(helper, helper.iterdir()),
     }
+    if sys.platform == "linux":
+        paths = [Path(LINUX_LOADER), *(Path(LINUX_DIRECTORY, name) for name in LINUX_LIBRARIES)]
+        profile["system"] = {str(p): digest(p) for p in sorted(p.resolve(strict=True) for p in paths)}
     json.dump(profile, sys.stdout, indent=1)
 
 

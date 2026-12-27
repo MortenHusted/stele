@@ -906,6 +906,9 @@ pub struct FSharpInputs {
     pub project_sha256: String,
     pub runtime_sha256: String,
     pub helper_sha256: String,
+    /// The program loader and system libraries of a Linux host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system_sha256: Option<String>,
     pub evidence_sha256: String,
 }
 
@@ -929,6 +932,7 @@ impl FSharpInputs {
                 &self.evidence_sha256,
             ]
             .into_iter()
+            .chain(&self.system_sha256)
             .all(|digest| valid_sha256(digest))
     }
 }

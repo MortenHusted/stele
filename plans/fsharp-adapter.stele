@@ -118,6 +118,16 @@ plan fsharp_adapter {
     text: "The helper runs under an operating-system guard on macOS arm64: no network, no other program, no write outside its own directory, and file contents readable only from the pinned inputs, its own directory and the file that holds the macOS version. The Python adapter's guard already restricts reads this way. The policy denies by default, denies information about other processes by name because macOS gives their arguments otherwise, and lists what the helper needs. The corpus gives the same bytes under it. Metadata of the directories above the pinned files, four hardware values and whether a path exists stay visible, and so do a few facts that no rule covers, which benchmarks/fsharp/README.md lists. The system libraries need no read rule, since macOS maps them from its shared cache. A host without the guard refuses."
     rejected: "The guard the JS/TS compiler uses, unchanged: it does not restrict reads. The helper's own sealed file system as the only boundary: it runs in the process it is meant to confine."
   }
+  decision linux_has_its_own_guard_mode {
+    governs: [fsharp_project_is_prepared]
+    text: "On Linux arm64 the helper runs under the Landlock and seccomp guard that C++ and JS/TS use, in a second mode with its own policy name. The mode differs in what the .NET runtime cannot start or run without: memory that is written and then executed, membarrier, set_tid_address, sched_setaffinity on itself, and reads of /dev/urandom and its own memory map. A test pins the syscall program of both modes, so a change for F# cannot widen the other. The profile pins the program loader and the system libraries, and the identity covers them. A host the probe has not passed on refuses, x86-64 Linux included."
+    rejected: "Allowing executable anonymous memory in the one mode: C++ and JS/TS do not need it. Running .NET without compiling at run time: the F# compiler ships partly as code that needs it. Accepting x86-64 because the rules are written for it: nothing has run there."
+  }
+  decision windows_waits_for_a_probe {
+    governs: [fsharp_project_is_prepared]
+    text: "F# refuses on Windows until the same probe has passed there. The candidate is an AppContainer without capabilities that also opts out of the rights given to all application packages, with child processes denied, and with a private copy of the pinned files that only its own identity may read. It is tried as a throwaway on one Windows machine first, and production code follows only if every attempt of the probe fails under it."
+    rejected: "A job object with a restricted token: it limits processes but does not deny the network. Running unguarded with a warning: the other platforms refuse instead."
+  }
   decision nothing_ships_unguarded {
     governs: [fsharp_project_is_prepared]
     text: "The proof of concept stays on its branch until the guard is in place. The first pull request to main holds both, and names F# as experimental in the command help, in readiness and in the README until it is accepted."
@@ -194,6 +204,32 @@ plan fsharp_adapter {
       "toolchain/fsharp/profile.py",
     ]
     text: "Run the helper under the guard, mark F# experimental in the places above and in AGENTS.md if the owner allows that, then open the first pull request. Done when one probe, run under the exact policy the helper gets, attempts a TCP connection to a local listener, starting /usr/bin/false, a write outside its directory, reading an unpinned file in the repository, reading an unpinned file inside the .NET directory, and reading the arguments of another process. Each attempt must fail with permission denied under the guard and succeed in the same probe without it, and a write inside its own directory must succeed under it. The readable system paths are listed by name in the policy and in the test. A host without the guard refuses before the helper starts. The test the_public_corpus_scores_as_recorded passes with no expected value changed."
+  }
+  change guard_the_compiler_on_linux {
+    after: [guard_the_compiler]
+    follows: [linux_has_its_own_guard_mode, nothing_ships_unguarded]
+    serves: [fsharp_project_is_prepared]
+    touches: [
+      "crates/codemap/src/linux_guard.rs",
+      "crates/codemap/src/linux_process.rs",
+      "crates/codemap/src/fsharp.rs",
+      "rust:crates/codemap-graph/src/schema.rs#FSharpInputs",
+      "crates/codemap/tests/fsharp_poc.rs",
+      "crates/codemap/tests/fsharp_corpus.rs",
+      "crates/codemap/tests/fixtures/fsharp_guard/Probe.fs",
+      "toolchain/fsharp/profile.py",
+      "toolchain/linux/README.md",
+      "benchmarks/fsharp/README.md",
+      "benchmarks/fsharp/fstoolkit.json",
+    ]
+    text: "Run the helper under the second mode of the Linux guard on arm64. Done when the probe of guard_the_compiler passes there under the exact policy the helper gets, with signalling another process, reading its environment, reading /etc/passwd and creating a memory file added; the pinned corpora give the same compiler answer and the same scores as on macOS; 80 repeated corpus runs under load all pass; the syscall program of the first mode has the digest it had before; killing the caller ends the helper; and x86-64 and a caller running as root refuse."
+  }
+  change try_a_windows_guard {
+    after: [guard_the_compiler_on_linux]
+    follows: [windows_waits_for_a_probe]
+    serves: [fsharp_project_is_prepared]
+    touches: ["crates/codemap/tests/fixtures/fsharp_guard/Probe.fs"]
+    text: "On one Windows machine the owner has released for it: build Stele natively, which first needs the herb dependency compiled with its own HERB_USE_MALLOC switch, since it includes sys/mman.h otherwise, then run the probe and the first corpus in a throwaway launcher under the candidate sandbox and without it. Done when the outcome of every attempt is written down, whatever it is, with the Windows version and architecture. No production sandbox code."
   }
   change name_the_withheld_uses {
     after: [guard_the_compiler, label_the_second_corpus]

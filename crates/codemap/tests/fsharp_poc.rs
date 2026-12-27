@@ -500,8 +500,8 @@ fn the_guard_denies_what_the_same_program_can_do_without_it() {
         .spawn()
         .unwrap();
 
-    let own = ["write inside".to_owned(), "read inside".to_owned()];
-    let forbidden = [
+    let own = ["write inside", "read inside", "interrupt main-thread"].map(str::to_owned);
+    let mut forbidden = vec![
         format!("connect {port}"),
         "start /usr/bin/false".to_owned(),
         format!("write {}", written.display()),
@@ -509,8 +509,18 @@ fn the_guard_denies_what_the_same_program_can_do_without_it() {
         format!("list {}", outside.display()),
         format!("read {}", unpinned.display()),
         format!("inspect {}", other.id()),
-        "become /usr/bin/true".to_owned(),
     ];
+    if cfg!(target_os = "linux") {
+        forbidden.extend([
+            format!("read /proc/{}/environ", other.id()),
+            format!("signal {}", other.id()),
+            "read /etc/passwd".to_owned(),
+            "list /".to_owned(),
+            "memory-file probe".to_owned(),
+        ]);
+    }
+    // Last, because it ends the probe where it succeeds.
+    forbidden.push("become /usr/bin/true".to_owned());
     let allowed = format!("read {}", pinned.display());
     let plan = own
         .iter()
@@ -569,6 +579,49 @@ fn the_guard_denies_what_the_same_program_can_do_without_it() {
     other.wait().unwrap();
     listener.accept().unwrap();
     assert_eq!(std::fs::read_to_string(&written).unwrap(), "written");
+}
+
+/// The test starts itself again as the caller, whose helper then waits forever.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "needs the prepared F# compiler"]
+fn a_killed_caller_takes_the_helper_with_it() {
+    if let Some(helper) = std::env::var_os("CODEMAP_FSHARP_WAITING_HELPER") {
+        let repo = repository(&[("Plan.fs", "wait forever\n".to_owned())]);
+        let mut profile = profile_for(Path::new(&helper));
+        profile.sources = vec!["Plan.fs".to_owned()];
+        refusal(repo.path(), &profile);
+        return;
+    }
+    let (_directory, helper) = build_helper("tests/fixtures/fsharp_guard/Probe.fs");
+    let started = helper.join("collect.dll");
+    let running = || {
+        std::fs::read_dir("/proc").unwrap().any(|process| {
+            let arguments = std::fs::read(process.unwrap().path().join("cmdline"));
+            arguments.is_ok_and(|arguments| {
+                arguments
+                    .split(|byte| *byte == 0)
+                    .any(|argument| argument == started.as_os_str().as_encoded_bytes())
+            })
+        })
+    };
+    let becomes = |expected: bool| {
+        (0..1000).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            running() == expected
+        })
+    };
+    let mut caller = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "a_killed_caller_takes_the_helper_with_it"])
+        .arg("--include-ignored")
+        .env("CODEMAP_FSHARP_WAITING_HELPER", &helper)
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    assert!(becomes(true), "the helper did not start");
+    caller.kill().unwrap();
+    caller.wait().unwrap();
+    assert!(becomes(false), "the helper outlived its caller");
 }
 
 /// The syntax walk reads the branches that were type-checked.
@@ -675,6 +728,24 @@ fn incomplete_or_changed_inputs_are_refused() {
         change(&mut profile);
         refusal(root, &profile)
     };
+
+    let system = changed(&|p| {
+        if p.system.is_empty() {
+            p.system.insert("/usr/bin/true".into(), "0".repeat(64));
+        } else {
+            p.system.clear();
+        }
+    });
+    assert!(system.contains("on Linux and only there"), "{system}");
+    #[cfg(target_os = "linux")]
+    {
+        let library = changed(&|p| {
+            p.system
+                .values_mut()
+                .for_each(|digest| *digest = "0".repeat(64));
+        });
+        assert!(library.contains("system file changed"), "{library}");
+    }
 
     let script = changed(&|p| p.sources.push("scripts/explore.fsx".into()));
     assert!(script.contains("is a script"), "{script}");

@@ -2,8 +2,8 @@
 //! `benchmarks/fsharp/README.md` describes the corpus and its preparation.
 //!
 //! ```sh
-//! CODEMAP_FSHARP_CORPUS=CHECKOUT CODEMAP_FSHARP_DOTNET=DOTNET_ROOT \
-//! CODEMAP_FSHARP_HELPER=HELPER_DIR \
+//! CODEMAP_FSHARP_CORPUS=FSTOOLKIT_CHECKOUT \
+//! CODEMAP_FSHARP_DOTNET=DOTNET_ROOT CODEMAP_FSHARP_HELPER=HELPER_DIR \
 //!   cargo test -p codemap --test fsharp_corpus -- --include-ignored --nocapture
 //! ```
 
@@ -50,15 +50,39 @@ struct Profile {
     sdk_version: String,
     runtime_version: String,
     compiler_version: String,
-    compiler_service_sha256: String,
-    fsharp_core_sha256: String,
     helper_sha256: String,
     collect_source_sha256: String,
     reference_count: usize,
+    /// The compiler's whole answer, which must not depend on the platform.
+    evidence_sha256: String,
+    /// Nodes, edges, call sites and report, without the extractor's version.
+    facts_sha256: String,
+    #[serde(flatten)]
+    macos: PlatformPins,
+    linux_aarch64: PlatformPins,
+}
+
+/// The SDK ships these compiled ahead of time for each platform. The project
+/// digest covers `FSharp.Core.dll`, which is one of them.
+#[derive(Deserialize)]
+#[allow(clippy::struct_field_names)]
+struct PlatformPins {
+    compiler_service_sha256: String,
+    fsharp_core_sha256: String,
     /// Digest of `sha256  name` lines, sorted by name.
     references_sha256: String,
     runtime_sha256: String,
     project_sha256: String,
+}
+
+impl Profile {
+    const fn platform(&self) -> &PlatformPins {
+        if cfg!(target_os = "linux") {
+            &self.linux_aarch64
+        } else {
+            &self.macos
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -154,9 +178,10 @@ fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-fn pinned() -> (Corpus, Oracle) {
+fn pinned(name: &str) -> (Corpus, Oracle) {
     let read = |path: &str| std::fs::read(root().join(path)).unwrap();
-    let corpus: Corpus = serde_json::from_slice(&read("benchmarks/fsharp/fstoolkit.json")).unwrap();
+    let descriptor = read(&format!("benchmarks/fsharp/{name}.json"));
+    let corpus: Corpus = serde_json::from_slice(&descriptor).unwrap();
     let oracle = read(&corpus.application_oracle.path);
     assert_eq!(digest(&oracle), corpus.application_oracle.sha256);
     (corpus, serde_json::from_slice(&oracle).unwrap())
@@ -169,7 +194,7 @@ fn short(name: &str) -> &str {
 
 #[test]
 fn the_oracle_is_pinned_and_labels_the_direct_dependents_of_bind() {
-    let (corpus, oracle) = pinned();
+    let (corpus, oracle) = pinned("fstoolkit");
     assert_eq!(oracle.commit, corpus.commit);
     assert_eq!(
         digest(&std::fs::read(root().join("benchmarks/fsharp/LICENSE.fstoolkit")).unwrap()),
@@ -256,7 +281,7 @@ fn prepared(corpus: &Corpus) -> FSharpProfile {
     assert_eq!(helper["collect.dll"], pinned.helper_sha256.as_str());
     assert_eq!(
         helper["FSharp.Compiler.Service.dll"],
-        pinned.compiler_service_sha256.as_str()
+        pinned.platform().compiler_service_sha256.as_str()
     );
     let references: BTreeMap<_, _> = profile["references"]
         .as_array()
@@ -266,7 +291,7 @@ fn prepared(corpus: &Corpus) -> FSharpProfile {
         .collect();
     assert_eq!(
         *references["FSharp.Core.dll"],
-        pinned.fsharp_core_sha256.as_str()
+        pinned.platform().fsharp_core_sha256.as_str()
     );
     assert_eq!(references.len(), pinned.reference_count);
     let listing: Vec<_> = references
@@ -274,7 +299,10 @@ fn prepared(corpus: &Corpus) -> FSharpProfile {
         .map(|(name, sha256)| format!("{}  {name}", sha256.as_str().unwrap()))
         .collect();
     let listing = listing.join("\n") + "\n";
-    assert_eq!(digest(listing.as_bytes()), pinned.references_sha256);
+    assert_eq!(
+        digest(listing.as_bytes()),
+        pinned.platform().references_sha256
+    );
     serde_json::from_value(profile).unwrap()
 }
 
@@ -290,8 +318,28 @@ fn extract(checkout: &Path, profile: &FSharpProfile) -> Snapshot {
 }
 
 /// Both snapshots of one pinned tree, from two independent checkouts.
-fn two_snapshots(corpus: &Corpus) -> [Snapshot; 2] {
-    let first = PathBuf::from(std::env::var_os("CODEMAP_FSHARP_CORPUS").expect("checkout"));
+fn two_snapshots(corpus: &Corpus, checkout: &str) -> [Snapshot; 2] {
+    let snapshots = extract_twice(corpus, checkout);
+    let [snapshot, again] = &snapshots;
+    assert!(
+        to_json(snapshot).unwrap() == to_json(again).unwrap(),
+        "snapshots differ"
+    );
+    let identity = snapshot.identity.fsharp.as_ref().unwrap();
+    let pins = corpus.profile.platform();
+    assert_eq!(identity.runtime_sha256, pins.runtime_sha256);
+    assert_eq!(identity.project_sha256, pins.project_sha256);
+    assert_eq!(identity.evidence_sha256, corpus.profile.evidence_sha256);
+    assert_eq!(identity.system_sha256.is_some(), cfg!(target_os = "linux"));
+    let facts = (&snapshot.nodes, &snapshot.edges, &snapshot.call_sites);
+    let facts = serde_json::to_string(&(facts, &snapshot.report)).unwrap();
+    let facts = facts.replace(&snapshot.identity.extractor_version, "");
+    assert_eq!(digest(facts.as_bytes()), corpus.profile.facts_sha256);
+    snapshots
+}
+
+fn extract_twice(corpus: &Corpus, checkout: &str) -> [Snapshot; 2] {
+    let first = PathBuf::from(std::env::var_os(checkout).expect("checkout"));
     assert_eq!(git(&first, &["rev-parse", "HEAD"]), corpus.commit);
     assert_eq!(git(&first, &["rev-parse", "HEAD^{tree}"]), corpus.tree);
     for (path, sha256) in &corpus.source_files {
@@ -419,16 +467,13 @@ fn check_nodes(oracle: &Oracle, snapshot: &Snapshot) {
 #[test]
 #[ignore = "needs the prepared F# compiler and the pinned public checkout"]
 fn the_public_corpus_scores_as_recorded() {
-    let (corpus, oracle) = pinned();
-    let [snapshot, again] = two_snapshots(&corpus);
+    let (corpus, oracle) = pinned("fstoolkit");
+    let [snapshot, _] = two_snapshots(&corpus, "CODEMAP_FSHARP_CORPUS");
     let bytes = to_json(&snapshot).unwrap();
-    assert!(bytes == to_json(&again).unwrap(), "snapshots differ");
     validate(&snapshot).unwrap();
     let identity = snapshot.identity.fsharp.as_ref().unwrap();
     assert_eq!(identity.target_framework, corpus.profile.target_framework);
     assert_eq!(identity.compiler_version, corpus.profile.compiler_version);
-    assert_eq!(identity.runtime_sha256, corpus.profile.runtime_sha256);
-    assert_eq!(identity.project_sha256, corpus.profile.project_sha256);
 
     let edges = emitted(&snapshot);
     let expected = expected(&oracle);

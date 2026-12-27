@@ -126,6 +126,12 @@ as an ordinary user on each native Linux architecture. The control also runs
 installation leaves no child. It loads no application code. Classification comes
 from fixture observations and is compared with the independent frozen oracle.
 
+`LinuxGuard::prepare_jit` is a second mode for the F# compiler helper, which needs
+executable anonymous memory. It has its own policy name and syscall program, and
+takes no runtime manifest: its caller verifies the pinned files.
+`benchmarks/fsharp/README.md` lists what it adds and where it was tested. Image
+admission accepts only a child of the first mode.
+
 This guard is a launch prerequisite. Complete kernel-image admission, source
 closure, bounded query pipes/deadlines, cleanup and real tool startup remain
 required before an adapter can emit Linux semantic facts.

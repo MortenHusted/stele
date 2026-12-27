@@ -120,6 +120,7 @@ impl OwnedLinuxChild {
         launch: LinuxLaunch,
         mut guard: crate::linux_guard::LinuxGuard,
     ) -> Result<Self> {
+        let policy = guard.policy();
         let mut command = Command::new(launch.executable);
         command
             .args(launch.arguments)
@@ -134,7 +135,7 @@ impl OwnedLinuxChild {
             command.pre_exec(move || guard.enforce());
         }
         let mut child = Self::spawn(&mut command)?;
-        child.guard_policy = Some(crate::linux_guard::LINUX_GUARD_POLICY);
+        child.guard_policy = Some(policy);
         Ok(child)
     }
 
@@ -161,7 +162,7 @@ impl OwnedLinuxChild {
 
     /// Hand off pipes once without exposing a reusable Child or wait operation.
     pub fn take_stdio(&mut self) -> Result<LinuxChildIo> {
-        if self.guard_policy != Some(crate::linux_guard::LINUX_GUARD_POLICY) {
+        if self.guard_policy.is_none() {
             bail!("Linux stdio handoff requires a guarded child");
         }
         self.verify_live()?;

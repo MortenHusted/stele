@@ -41,10 +41,19 @@
     "fsharp_core_sha256": "bf2e2969dbacaa14aacadfd6bab52544e94a740887f1cf30c574b2bcb68668bd",
     "reference_count": 168,
     "references_sha256": "5b4841185bf9221b06d4124f7f3199d524ffc6f4449d52054c163b622e57ae1a",
+    "evidence_sha256": "6f42c51964cdc9bcbe5b857027f4a5f1cbd97ca05d78816da568ef46d73cccc4",
+    "facts_sha256": "02502d45eb0899805e82ed5bf449016f148626b1d010155823cf35853c6b42a8",
     "helper_sha256": "ebfc46b0de1c900337018eeaf0e24051d6881ce322393c53b8fc878ea33f6531",
     "collect_source_sha256": "ec1c9189b328ec977fc6199d6863e8789a652ec9ab7934e5c22c84b98106bee8",
     "runtime_sha256": "aeda5e43dc83a553c3bf82c3d986cce8a204659a11442391268a6c49e854075c",
-    "project_sha256": "713e06aa4bad7ac85f4d40c0ce5d845879e4b7ad7b7cb01e1827fb29caa144c3"
+    "project_sha256": "713e06aa4bad7ac85f4d40c0ce5d845879e4b7ad7b7cb01e1827fb29caa144c3",
+    "linux_aarch64": {
+      "compiler_service_sha256": "05db76a70db7630ce9c2c3eaa5c97db8a1b0e30d4f501ca633d6246abadb8f7f",
+      "fsharp_core_sha256": "41b945ebdf0809e5f3964a9efb25ca8c07e1d47a742273747d1044507889c1e9",
+      "references_sha256": "da9f2c80c9c1a280535a5b7c9e7e4fab490798985e3169f3d70b8ddfc0376dcd",
+      "runtime_sha256": "fbdf06f998628b0f49746fd1028fd32c205b95de2ed9bd9358a7f2abf9bc081f",
+      "project_sha256": "d027c948f8927dca0edd37fcbbc62888f30c2aca3a4bdd8c5e400430ee1a5e23"
+    }
   },
   "upstream_differences": {
     "target_frameworks": [

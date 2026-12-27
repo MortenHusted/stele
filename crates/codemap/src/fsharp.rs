@@ -8,12 +8,13 @@
 //! the helper reports is checked against the source text before it is a fact.
 //!
 //! The helper runs under the macOS sandbox, which denies everything `guard`
-//! does not list. A host without that sandbox refuses before the helper starts.
+//! does not list, or under the Linux guard, which allows what `linux_access`
+//! lists. A host without one of them refuses before the helper starts.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
@@ -34,6 +35,9 @@ const RESPONSE_LIMIT: u64 = 64 * 1024 * 1024;
 const SANDBOX: &str = "/usr/bin/sandbox-exec";
 /// The runtime lists `/` to resolve its own path and reads the OS version.
 const SYSTEM_READS: [&str; 2] = ["/", "/System/Library/CoreServices/SystemVersion.plist"];
+/// The program loader that every arm64 Linux program names.
+#[cfg(target_os = "linux")]
+const LOADER: &str = "/lib/ld-linux-aarch64.so.1";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -52,6 +56,10 @@ pub struct FSharpProfile {
     pub runtime: PinnedFiles,
     /// The compiled helper beside the compiler it was built with.
     pub helper: PinnedFiles,
+    /// The loader and the system libraries of a Linux host, by real path.
+    /// Empty on macOS, which maps its own from a cache that no file shows.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub system: BTreeMap<PathBuf, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -215,6 +223,7 @@ pub fn extract_fsharp(
         project_sha256: profile.project_sha256(&files)?,
         runtime_sha256: profile.runtime.fingerprint()?,
         helper_sha256: profile.helper.fingerprint()?,
+        system_sha256: profile.system_sha256()?,
         evidence_sha256: sha256_hex(&response),
     });
     let snapshot = Admission::new(identity, &files, &sources).admit(evidence)?;
@@ -273,6 +282,19 @@ impl FSharpProfile {
     }
 
     fn verify_tools(&self) -> Result<()> {
+        ensure!(
+            self.system.is_empty() != cfg!(target_os = "linux"),
+            "an F# profile pins system files on Linux and only there"
+        );
+        for (path, digest) in &self.system {
+            let bytes = std::fs::read(path)
+                .with_context(|| format!("read system file {}", path.display()))?;
+            ensure!(
+                sha256_hex(&bytes) == *digest,
+                "system file changed: {}",
+                path.display()
+            );
+        }
         let version = &self.runtime_version;
         ensure!(
             is_logical(version) && !version.contains('/'),
@@ -325,6 +347,18 @@ impl FSharpProfile {
         }))?))
     }
 
+    fn system_sha256(&self) -> Result<Option<String>> {
+        if self.system.is_empty() {
+            return Ok(None);
+        }
+        let files: Vec<_> = self
+            .system
+            .iter()
+            .map(|(path, digest)| (path.file_name().and_then(|name| name.to_str()), digest))
+            .collect();
+        Ok(Some(sha256_hex(&serde_json::to_vec(&files)?)))
+    }
+
     fn run_helper(&self, sources: &BTreeMap<&str, Source<'_>>) -> Result<Vec<u8>> {
         let ordered: Vec<_> = self
             .sources
@@ -341,6 +375,10 @@ impl FSharpProfile {
         }))?;
         let private = tempfile::tempdir()?;
         let home = private.path().canonicalize()?;
+        #[cfg(target_os = "linux")]
+        if std::env::consts::OS == "linux" {
+            return self.run_on_linux(home, request);
+        }
         let mut command = Command::new(SANDBOX);
         command
             .arg("-p")
@@ -355,6 +393,96 @@ impl FSharpProfile {
             .env("DOTNET_EnableDiagnostics", "0")
             .env("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1");
         run_bounded(&mut command, request)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn run_on_linux(&self, home: PathBuf, request: Vec<u8>) -> Result<Vec<u8>> {
+        use crate::linux_process::{LinuxLaunch, OwnedLinuxChild};
+        use std::os::unix::fs::PermissionsExt;
+
+        std::fs::set_permissions(&home, std::fs::Permissions::from_mode(0o700))?;
+        let access = self.linux_access()?;
+        let guard = crate::linux_guard::LinuxGuard::prepare_jit(
+            &access.executables,
+            &access.reads,
+            &access.directories,
+            &home,
+        )?;
+        let environment = [
+            ("HOME", home.as_os_str()),
+            ("TMPDIR", home.as_os_str()),
+            ("DOTNET_EnableDiagnostics", "0".as_ref()),
+            ("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1".as_ref()),
+            // Otherwise the runtime maps its code twice through a memory file,
+            // which the guard denies.
+            ("DOTNET_EnableWriteXorExecute", "0".as_ref()),
+            // OpenSSL stops on a configuration it may not read, not on none.
+            ("OPENSSL_CONF", "/nonexistent".as_ref()),
+        ];
+        let mut child = OwnedLinuxChild::spawn_guarded(
+            LinuxLaunch {
+                executable: self.runtime.directory.join("dotnet"),
+                arguments: vec![
+                    "exec".into(),
+                    self.helper.directory.join("collect.dll").into(),
+                ],
+                environment: environment
+                    .into_iter()
+                    .map(|(name, value)| (name.into(), value.to_owned()))
+                    .collect(),
+                directory: home,
+            },
+            guard,
+        )
+        .context("start the F# helper under the Linux guard")?;
+        let io = child.take_stdio().context(
+            "the F# helper stopped at once; the profile may lack a system library it loads",
+        )?;
+        exchange(io.stdin, io.stdout, io.stderr, request, |deadline| {
+            let finished = child.wait_for_exit(deadline);
+            // Kills what still runs and reaps; an exited child keeps its status.
+            let status = child.terminate()?;
+            match finished {
+                Ok(()) => Ok(Some(status)),
+                Err(_) if Instant::now() >= deadline => Ok(None),
+                Err(error) => Err(error),
+            }
+        })
+    }
+
+    /// Everything the Linux guard lets the helper open, besides its private
+    /// directory, `/dev/urandom` and its own memory map.
+    #[cfg(target_os = "linux")]
+    fn linux_access(&self) -> Result<LinuxAccess> {
+        let loader = Path::new(LOADER)
+            .canonicalize()
+            .context("find the Linux program loader")?;
+        ensure!(
+            self.system.contains_key(&loader),
+            "the F# profile does not pin the program loader {}",
+            loader.display()
+        );
+        let runtime = &self.runtime.directory;
+        let helper = &self.helper.directory;
+        let program = runtime.join("dotnet");
+        let reads: BTreeSet<_> = self
+            .references
+            .iter()
+            .map(|reference| reference.physical.clone())
+            .chain(self.runtime.files.keys().map(|path| runtime.join(path)))
+            .chain(self.helper.files.keys().map(|path| helper.join(path)))
+            .chain(self.system.keys().cloned())
+            .filter(|path| *path != program && *path != loader)
+            .collect();
+        Ok(LinuxAccess {
+            executables: vec![program, loader],
+            reads: reads.into_iter().collect(),
+            directories: vec![
+                runtime.join("host/fxr"),
+                runtime.join("shared/Microsoft.NETCore.App"),
+                helper.clone(),
+            ],
+        })
     }
 
     /// The sandbox policy of the helper. It denies by default, so the network,
@@ -411,11 +539,28 @@ impl FSharpProfile {
     }
 }
 
+#[cfg(target_os = "linux")]
+#[derive(Debug, PartialEq, Eq)]
+struct LinuxAccess {
+    executables: Vec<PathBuf>,
+    reads: Vec<PathBuf>,
+    directories: Vec<PathBuf>,
+}
+
+/// The hosts whose guard has passed the probe. The Linux guard then checks the
+/// kernel and the caller's identity itself, before the helper starts.
 fn require_guard(system: &str, architecture: &str, sandbox: &str) -> Result<()> {
-    ensure!(
-        (system, architecture) == ("macos", "aarch64") && Path::new(sandbox).is_file(),
-        "F# extraction needs the macOS sandbox on Apple silicon ({sandbox})"
-    );
+    match (system, architecture) {
+        ("macos", "aarch64") => ensure!(
+            Path::new(sandbox).is_file(),
+            "F# extraction needs the macOS sandbox ({sandbox})"
+        ),
+        ("linux", "aarch64") => {}
+        _ => bail!(
+            "F# extraction runs only on macOS and Linux on arm64: \
+             no guard has been tested on {system} {architecture}"
+        ),
+    }
     Ok(())
 }
 
@@ -482,9 +627,33 @@ fn run_bounded(command: &mut Command, request: Vec<u8>) -> Result<Vec<u8>> {
         .stderr(Stdio::piped())
         .spawn()
         .context("start the F# helper")?;
-    let mut stdin = child.stdin.take().context("helper stdin")?;
+    let stdin = child.stdin.take().context("helper stdin")?;
     let stdout = child.stdout.take().context("helper stdout")?;
     let stderr = child.stderr.take().context("helper stderr")?;
+    exchange(stdin, stdout, stderr, request, |deadline| {
+        loop {
+            if let Some(status) = child.try_wait()? {
+                return Ok(Some(status));
+            }
+            if Instant::now() >= deadline {
+                child.kill()?;
+                child.wait()?;
+                return Ok(None);
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    })
+}
+
+/// Sends the request and reads the answer. `finish` waits for the helper and
+/// ends it at the deadline, for which it gives no status.
+fn exchange(
+    mut stdin: impl Write + Send + 'static,
+    stdout: impl Read + Send + 'static,
+    stderr: impl Read + Send + 'static,
+    request: Vec<u8>,
+    finish: impl FnOnce(Instant) -> Result<Option<ExitStatus>>,
+) -> Result<Vec<u8>> {
     let read = |stream: Box<dyn Read + Send>| {
         std::thread::spawn(move || {
             let mut bytes = Vec::new();
@@ -497,26 +666,18 @@ fn run_bounded(command: &mut Command, request: Vec<u8>) -> Result<Vec<u8>> {
     let writer = std::thread::spawn(move || stdin.write_all(&request));
     let stdout = read(Box::new(stdout));
     let stderr = read(Box::new(stderr));
-    let deadline = Instant::now() + TIMEOUT;
-    let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break status;
-        }
-        if Instant::now() >= deadline {
-            child.kill()?;
-            child.wait()?;
-            bail!("the F# helper did not finish in {} s", TIMEOUT.as_secs());
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    };
+    let status = finish(Instant::now() + TIMEOUT)?
+        .with_context(|| format!("the F# helper did not finish in {} s", TIMEOUT.as_secs()))?;
     let written = writer.join().expect("helper writer");
     let output = stdout.join().expect("helper reader")?;
     let errors = stderr.join().expect("helper reader")?;
+    let errors = String::from_utf8_lossy(&errors);
     ensure!(
-        status.success(),
-        "F# helper: {}",
-        String::from_utf8_lossy(&errors).trim()
+        status.code().is_some(),
+        "the F# helper was stopped by {status}: {}",
+        errors.trim()
     );
+    ensure!(status.success(), "F# helper: {}", errors.trim());
     written.context("send the F# request")?;
     ensure!(
         output.len() as u64 <= RESPONSE_LIMIT,
@@ -872,21 +1033,76 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_host_without_the_sandbox_is_refused() {
+    fn a_host_without_a_tested_guard_is_refused() {
         let present = std::env::current_exe().unwrap();
         let present = present.to_str().unwrap();
         require_guard("macos", "aarch64", present).unwrap();
-        for (system, architecture, sandbox) in [
-            ("linux", "aarch64", present),
-            ("macos", "x86_64", present),
-            ("macos", "aarch64", "/nonexistent/sandbox-exec"),
+        require_guard("linux", "aarch64", "").unwrap();
+        let absent = "/nonexistent/sandbox-exec";
+        for (system, architecture, sandbox, reason) in [
+            ("macos", "aarch64", absent, "needs the macOS sandbox"),
+            ("macos", "x86_64", present, "no guard has been tested"),
+            ("linux", "x86_64", present, "no guard has been tested"),
+            ("windows", "x86_64", present, "no guard has been tested"),
+            ("windows", "aarch64", present, "no guard has been tested"),
         ] {
             let error = require_guard(system, architecture, sandbox).unwrap_err();
-            assert!(
-                error.to_string().contains("needs the macOS sandbox"),
-                "{error}"
-            );
+            assert!(error.to_string().contains(reason), "{error}");
         }
+    }
+
+    /// Every path taken from the profile, so that a wider list fails here. What
+    /// each path allows is the guard's part, which the probe tests.
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    #[test]
+    fn the_linux_guard_opens_only_the_listed_paths() {
+        let loader = Path::new(LOADER).canonicalize().unwrap();
+        let pinned = |directory: &str, files: &[&str]| PinnedFiles {
+            directory: directory.into(),
+            files: files
+                .iter()
+                .map(|file| ((*file).to_owned(), String::new()))
+                .collect(),
+        };
+        let mut profile = FSharpProfile {
+            schema: String::new(),
+            target_framework: String::new(),
+            language_version: String::new(),
+            runtime_version: String::new(),
+            defines: Vec::new(),
+            sources: Vec::new(),
+            references: vec![Reference {
+                path: "Core.dll".into(),
+                physical: "/ref/Core.dll".into(),
+                sha256: String::new(),
+            }],
+            runtime: pinned("/net", &["dotnet", "host/fxr/1/a"]),
+            helper: pinned("/helper", &["collect.dll"]),
+            system: [loader.clone(), "/usr/lib/libc.so.6".into()]
+                .map(|path| (path, String::new()))
+                .into(),
+        };
+        let paths = |paths: &[&str]| -> Vec<PathBuf> { paths.iter().map(PathBuf::from).collect() };
+        assert_eq!(
+            profile.linux_access().unwrap(),
+            LinuxAccess {
+                executables: vec!["/net/dotnet".into(), loader.clone()],
+                reads: paths(&[
+                    "/helper/collect.dll",
+                    "/net/host/fxr/1/a",
+                    "/ref/Core.dll",
+                    "/usr/lib/libc.so.6",
+                ]),
+                directories: paths(&[
+                    "/net/host/fxr",
+                    "/net/shared/Microsoft.NETCore.App",
+                    "/helper",
+                ]),
+            }
+        );
+        profile.system.remove(&loader);
+        let error = profile.linux_access().unwrap_err().to_string();
+        assert!(error.contains("does not pin the program loader"), "{error}");
     }
 
     /// Every permission of the helper, so that a wider policy fails here.
@@ -927,6 +1143,7 @@ mod tests {
                 &["dotnet", "host/fxr/1/a", "shared/Microsoft.NETCore.App/1/b"],
             ),
             helper: pinned("helper", &["collect.dll"]),
+            system: BTreeMap::new(),
         };
         let home = Path::new("/home \"x\"/state");
         let below = |paths: &[&str]| -> BTreeSet<PathBuf> {
